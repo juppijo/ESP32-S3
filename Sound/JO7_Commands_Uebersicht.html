@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JO7 Bluetooth-Befehle (Commands.h)</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --text: #1e293b;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #0f766e;
+    --accent-soft: #ccfbf1;
+    --code-bg: #f1f5f9;
+    --code-text: #0f172a;
+    --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-alt: #162032;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --border: #334155;
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, 0.15);
+    --code-bg: #0f172a;
+    --code-text: #5eead4;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+  [data-theme="warm"] {
+    --bg: #f7f3eb;
+    --surface: #fffdf9;
+    --surface-alt: #f5efe4;
+    --text: #2c251d;
+    --text-muted: #786b59;
+    --border: #e5dccb;
+    --accent: #b45309;
+    --accent-soft: #fef3c7;
+    --code-bg: #f3ece0;
+    --code-text: #78350f;
+    --shadow: 0 4px 16px rgba(44, 37, 29, 0.07);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 1.25rem;
+    box-shadow: var(--shadow);
+  }
+  .header-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .badge {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  input[type="search"] {
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+    min-width: 210px;
+    outline: none;
+  }
+  input[type="search"]:focus {
+    border-color: var(--accent);
+  }
+  button.btn {
+    padding: 0.45rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  main {
+    max-width: 1100px;
+    margin: 1.5rem auto 3rem;
+    padding: 0 1.25rem;
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: var(--shadow);
+  }
+  .info-card h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    color: var(--accent);
+  }
+  .info-card ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 0.92rem;
+  }
+  .info-card li { margin-bottom: 0.3rem; }
+
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.25rem;
+  }
+  .pill {
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill.active, .pill:hover {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+  }
+  [data-theme="dark"] .pill.active { color: #0f172a; }
+
+  section.category {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 1.25rem;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .cat-header {
+    padding: 0.85rem 1.2rem;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cat-header h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .cat-count {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  th, td {
+    padding: 0.7rem 1.2rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: var(--surface);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-alt); }
+
+  code.cmd {
+    display: inline-block;
+    background: var(--code-bg);
+    color: var(--code-text);
+    border: 1px solid var(--border);
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 0.1rem 0.15rem 0.1rem 0;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  code.cmd:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  code.inline {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 1.25rem;
+    right: 1.25rem;
+    background: var(--accent);
+    color: #fff;
+    padding: 0.55rem 1rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 200;
+  }
+  [data-theme="dark"] .toast { color: #0f172a; }
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <h1>JO7 Bluetooth-Befehle <span class="badge">Commands.h</span></h1>
+    <div class="toolbar">
+      <input type="search" id="searchInput" placeholder="Befehl oder Funktion suchen..." aria-label="Suchen">
+      <button class="btn" id="themeBtn" title="Farbschema wechseln">Design: Hell</button>
+      <button class="btn" id="fsBtn" title="Vollbild umschalten">⛶</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="info-card">
+    <h2>Parser- &amp; Empfangslogik (btPoll / processLine)</h2>
+    <ul>
+      <li><strong>Befehlsende:</strong> Auswertung erfolgt bei Zeilenende (<code class="inline">\n</code> / <code class="inline">\r</code>), nach kurzer Pause (<code class="inline">BT_IDLE_MS</code>) oder bei <code class="inline">@</code>-Zeitbefehlen sofort nach fester Zeichenlänge (6 bzw. 9 Zeichen).</li>
+      <li><strong>Fix gegenüber JO6:</strong> Teilwörter wie <code class="inline">"Di"</code> in <code class="inline">"Dis1"</code> oder <code class="inline">"Ac"</code> in <code class="inline">"Accord"</code> lösen keine ungewollte Transposition mehr aus.</li>
+      <li><strong>Rückmeldungen:</strong> Auf <code class="inline">\n</code> folgt die Quittung <code class="inline">"ç"</code>; unbekannte Befehle werden mit <code class="inline">"? &lt;Befehl&gt;"</code> beantwortet. Klick auf einen Befehl kopiert ihn in die Zwischenablage.</li>
+    </ul>
+  </div>
+
+  <div class="filter-pills" id="filterPills">
+    <button class="pill active" data-cat="all">Alle Kategorien</button>
+    <button class="pill" data-cat="spiel">Spiel &amp; Tonhöhe</button>
+    <button class="pill" data-cat="klang">Klang &amp; Dynamik</button>
+    <button class="pill" data-cat="skalen">Skalen</button>
+    <button class="pill" data-cat="rhythm">Rhythmus &amp; Zeit</button>
+    <button class="pill" data-cat="system">System &amp; Hardware</button>
+  </div>
+
+  <!-- 1. Spiel, Tonhöhe & Akkorde -->
+  <section class="category" data-category="spiel">
+    <div class="cat-header">
+      <h3>1. Spiel, Tonhöhe &amp; Akkorde</h3>
+      <span class="cat-count">10 Befehle</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:32%">Befehl</th><th>Funktion &amp; Verhalten</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code class="cmd">0</code>–<code class="cmd">9</code> / <code class="cmd">N0</code>–<code class="cmd">N9</code></td>
+            <td>Spielt den Skalenton <code class="inline">Ton[i] + transpo</code> mit Velocity 92.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">TTnnn</code></td>
+            <td>5 Zeichen (z. B. <code class="inline">TT060</code>): Spielt direkt die MIDI-Taste <code class="inline">nnn</code> mit Velocity 88.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">A4</code>–<code class="cmd">H4</code></td>
+            <td>2 Zeichen (Buchstabe <code class="inline">A..H</code> + Oktavziffer): Setzt <code class="inline">transpo = (ziffer - '4') * 12</code> und aktualisiert <code class="inline">melotone</code> für <code class="inline">@</code>-Befehle.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Trans+</code> <code class="cmd">Trans-</code></td>
+            <td>Erhöht oder senkt <code class="inline">transpo</code> um 1 Halbton (begrenzt auf <code class="inline">-24</code> bis <code class="inline">+24</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Dis1</code> <code class="cmd">Dis0</code></td>
+            <td>Setzt <code class="inline">Dis</code> auf <code class="inline">1</code> bzw. <code class="inline">0</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Moll</code></td>
+            <td>Schaltet <code class="inline">Moll</code> um (Rückmeldung <code class="inline">* Moll *</code> oder <code class="inline">* Dur *</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Accord</code></td>
+            <td>Schaltet den Akkordmodus <code class="inline">acc</code> zyklisch von <code class="inline">1</code> bis <code class="inline">5</code> weiter.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Acc1</code>–<code class="cmd">Acc5</code></td>
+            <td>Setzt <code class="inline">acc</code> direkt auf einen Wert zwischen <code class="inline">1</code> und <code class="inline">5</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Oct-</code> <code class="cmd">Oct0</code>–<code class="cmd">Oct9</code></td>
+            <td>4 Zeichen: <code class="inline">-</code> negiert <code class="inline">Oct</code>; Ziffer <code class="inline">0..9</code> setzt <code class="inline">Oct = ziffer * 12</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Hoc-</code> <code class="cmd">Hoc+</code> <code class="cmd">Hoc0</code>–<code class="cmd">Hoc9</code></td>
+            <td>4 Zeichen: <code class="inline">-</code> negiert <code class="inline">Hoct</code>; <code class="inline">+</code> setzt <code class="inline">12</code>; Ziffer setzt <code class="inline">ziffer * 12 + 7</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2. Klang, Instrument & Dynamik -->
+  <section class="category" data-category="klang">
+    <div class="cat-header">
+      <h3>2. Klang, Instrument &amp; Dynamik</h3>
+      <span class="cat-count">10 Befehle</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:32%">Befehl</th><th>Funktion &amp; Verhalten</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code class="cmd">Prog+</code> <code class="cmd">Prog-</code></td>
+            <td>Wechselt zum nächsten bzw. vorherigen Programm (<code class="inline">applyProgram</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">IInnn</code></td>
+            <td>5 Zeichen: Wählt Instrument <code class="inline">nnn &amp; 0x7F</code> auf <code class="inline">Chanel</code> per <code class="inline">programChange</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Bank</code></td>
+            <td>Initialisiert die Soundbank neu (<code class="inline">Bankinit()</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Pedal</code></td>
+            <td>Schaltet das Sustain-Pedal (MIDI CC 64, Wert 127 / 0) um.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">PedT</code></td>
+            <td>Stoppt laufende Melodie (<code class="inline">Melodie_off()</code>), löst CC 64 und setzt <code class="inline">Pedal = false</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">PedN</code></td>
+            <td>Setzt die maximale Notendauer <code class="inline">Tnotemax</code> auf <code class="inline">20</code> ms und löst das Pedal.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Ped+</code> <code class="cmd">Ped-</code></td>
+            <td>Ändert <code class="inline">Tnotemax</code> in 50er- bzw. 200er-Schritten (Bereich <code class="inline">10</code> bis <code class="inline">12000</code> ms).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Mod</code></td>
+            <td>Schaltet Modulation (<code class="inline">modulationOn</code>) an oder aus (<code class="inline">applyModulation()</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">VVnnn</code></td>
+            <td>5 Zeichen: Setzt <code class="inline">harpVelocity</code> (begrenzt über <code class="inline">clampVel</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Volnnn</code></td>
+            <td>6 Zeichen: Setzt <code class="inline">volume</code> auf <code class="inline">nnn / 100.0f</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. Skalen -->
+  <section class="category" data-category="skalen">
+    <div class="cat-header">
+      <h3>3. Skalen</h3>
+      <span class="cat-count">4 Befehlsgruppen</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:32%">Befehl</th><th>Funktion &amp; Verhalten</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>
+              <code class="cmd">go</code> <code class="cmd">GDur</code> <code class="cmd">DDur</code>
+              <code class="cmd">CDur</code> <code class="cmd">ADur</code> <code class="cmd">Pygmy</code>
+              <code class="cmd">dMoll</code> <code class="cmd">Celtic</code> <code class="cmd">Amara</code>
+              <code class="cmd">Aeolian</code> <code class="cmd">Hijaz</code> <code class="cmd">PanJo2</code>
+            </td>
+            <td>Aktiviert über <code class="inline">applyScale(c)</code> eine der vordefinierten Tonskalen.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">KK&lt;Text&gt;</code></td>
+            <td>Mehr als 2 Zeichen: Konvertiert die übergebene Notenfolge via <code class="inline">ConvTon(...)</code> in eine Skala.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">JJ&lt;20 Ziffern&gt;</code></td>
+            <td>Exakt 22 Zeichen: Schreibt <code class="inline">TON_NUM</code> zweistellige Zahlen direkt in das Array <code class="inline">Ton[]</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">xx</code></td>
+            <td>Gibt die aktuell aktive Skalen-Zeichenkette <code class="inline">TonStr</code> über Bluetooth aus.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 4. Rhythmus, Melodien & Zeitsteuerung -->
+  <section class="category" data-category="rhythm">
+    <div class="cat-header">
+      <h3>4. Rhythmus, Melodien &amp; Zeitsteuerung</h3>
+      <span class="cat-count">8 Befehle</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:32%">Befehl</th><th>Funktion &amp; Verhalten</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code class="cmd">@12345</code></td>
+            <td>6 Zeichen (wird ohne Trennzeichen sofort ausgelöst): Spielt <code class="inline">melotone</code> zeitversetzt über <code class="inline">timedNote(..., false)</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">end@12345</code></td>
+            <td>9 Zeichen (sofortige Ausführung): Spielt den letzten zeitversetzten Ton und setzt <code class="inline">melotime_o = 0</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">M+nn</code> <code class="cmd">M-nn</code></td>
+            <td>4 Zeichen: Ändert <code class="inline">tempo</code> um <code class="inline">+/- nn</code> und gibt <code class="inline">tempo / 2</code> als BPM aus.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Learn</code></td>
+            <td>Startet den Melodie-Lernmodus (<code class="inline">learnMelod()</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Melodie</code> <code class="cmd">Melo2</code></td>
+            <td>Startet die Wiedergabe von <code class="inline">Melodie()</code> bzw. <code class="inline">Melodie2()</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Metro</code> <code class="cmd">Grove</code></td>
+            <td>Schaltet das Metronom (<code class="inline">metro_on</code>) bzw. den Groove (<code class="inline">grove_on</code>) an/aus.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Stop</code></td>
+            <td>Stoppt Sequencer, Scheduler und laufende Melodien (<code class="inline">seqStop()</code>, <code class="inline">schedClear()</code>, <code class="inline">Melodie_off()</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Panic</code></td>
+            <td>Führt einen sofortigen MIDI-Notstopp aus (<code class="inline">panicAll()</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. System, Hardware & Diagnose -->
+  <section class="category" data-category="system">
+    <div class="cat-header">
+      <h3>5. System, Hardware &amp; Diagnose</h3>
+      <span class="cat-count">8 Befehle</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:32%">Befehl</th><th>Funktion &amp; Verhalten</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code class="cmd">Status</code></td>
+            <td>Gibt Sensorstatus, Programm, Sound, Akkord, Moll/Dur, Transposition, Dis, Pedal, Note-ms, BPM, Velocity, Skala sowie Pads/Poti aus.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Help</code></td>
+            <td>Sendet eine kompakte Befehlsübersicht über <code class="inline">SerialBT</code>.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Reset</code></td>
+            <td>Setzt das MIDI-System zurück (<code class="inline">MidiReset()</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Echo</code></td>
+            <td>Schaltet das Zeichen-Echo (<code class="inline">btEcho</code>) beim Empfang an oder aus.</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Poti</code></td>
+            <td>Aktiviert oder deaktiviert die Potentiometer-Abfrage (<code class="inline">potiEnabled</code>).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Pads</code></td>
+            <td>Schaltet <code class="inline">padsEnabled</code> um (inkl. Warnhinweis auf geteilte Pins für LED/Laser/Taster).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">Led_on</code> <code class="cmd">Led_off</code> <code class="cmd">Led_auto</code></td>
+            <td>Setzt <code class="inline">ledManual</code> auf <code class="inline">1</code> (an), <code class="inline">0</code> (aus) oder <code class="inline">-1</code> (Automatikbetrieb).</td>
+          </tr>
+          <tr>
+            <td><code class="cmd">,</code> <code class="cmd">*</code></td>
+            <td>Gibt <code class="inline">"-"</code> bzw. <code class="inline">"*"</code> als Trenn- oder Quittungszeichen aus.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast">Kopiert!</div>
+
+<script>
+  const searchInput = document.getElementById('searchInput');
+  const pills = document.querySelectorAll('.pill');
+  const categories = document.querySelectorAll('section.category');
+  const themeBtn = document.getElementById('themeBtn');
+  const fsBtn = document.getElementById('fsBtn');
+  const toast = document.getElementById('toast');
+
+  let activeCat = 'all';
+
+  function filterRows() {
+    const q = searchInput.value.trim().toLowerCase();
+    categories.forEach(sec => {
+      const catMatch = (activeCat === 'all' || sec.dataset.category === activeCat);
+      if (!catMatch) {
+        sec.classList.add('hidden');
+        return;
+      }
+      const rows = sec.querySelectorAll('tbody tr');
+      let visibleCount = 0;
+      rows.forEach(row => {
+        const match = !q || row.textContent.toLowerCase().includes(q);
+        row.classList.toggle('hidden', !match);
+        if (match) visibleCount++;
+      });
+      sec.classList.toggle('hidden', visibleCount === 0);
+    });
+  }
+
+  searchInput.addEventListener('input', filterRows);
+
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      pills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      activeCat = pill.dataset.cat;
+      filterRows();
+    });
+  });
+
+  // Einklappen per Klick auf Kategorie-Kopf
+  document.querySelectorAll('.cat-header').forEach(header => {
+    header.addEventListener('click', () => {
+      const wrap = header.nextElementSibling;
+      wrap.classList.toggle('hidden');
+    });
+  });
+
+  // Befehl per Klick kopieren
+  document.querySelectorAll('code.cmd').forEach(code => {
+    code.title = 'Klicken zum Kopieren';
+    code.addEventListener('click', () => {
+      navigator.clipboard?.writeText(code.textContent);
+      toast.textContent = `Befehl "${code.textContent}" kopiert`;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove('show'), 1600);
+    });
+  });
+
+  // Theme-Umschalter
+  const themes = [
+    { id: '', label: 'Design: Hell' },
+    { id: 'dark', label: 'Design: Dunkel' },
+    { id: 'warm', label: 'Design: Warm' }
+  ];
+  let themeIdx = 0;
+  themeBtn.addEventListener('click', () => {
+    themeIdx = (themeIdx + 1) % themes.length;
+    const t = themes[themeIdx];
+    if (t.id) document.documentElement.setAttribute('data-theme', t.id);
+    else document.documentElement.removeAttribute('data-theme');
+    themeBtn.textContent = t.label;
+  });
+
+  // Vollbild-Umschalter
+  fsBtn.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+</script>
+</body>
+</html>

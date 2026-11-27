@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MidiHarp Terminal</title>
+<style>
+:root{--bg:#0e1020;--pn:#171a2e;--pn2:#1e2240;--ln:#2b3050;--tx:#e9ebf7;--mu:#8b90b3;--beam:#ff5c8a;--cy:#6fd8ff;--ok:#4ade80;--gold:#e8c468;--bad:#ff6b6b;
+--ui:"Avenir Next","Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono","SF Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(1200px 600px at 80% -10%,#262a55 0,transparent 60%),var(--bg);color:var(--tx);font:14px/1.45 var(--ui)}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:6px 11px;cursor:pointer;transition:background .15s,border-color .15s,transform .05s}
+button:hover{border-color:var(--cy)}button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
+button.pri{background:var(--beam);border-color:var(--beam);color:#240612;font-weight:600}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+input,select{background:#0f1226;border:1px solid var(--ln);border-radius:8px;padding:6px 9px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto 1fr;gap:12px;padding:12px;height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+h1{font:600 20px/1 var(--ui);margin:0 auto 0 0;letter-spacing:.2px}
+h1 small{color:var(--mu);font-weight:400;font-size:12px;margin-left:8px}
+.pill{display:flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--ln);border-radius:99px;color:var(--mu)}
+.dot{width:9px;height:9px;border-radius:50%;background:#555}
+.pill.on{color:var(--tx)}.pill.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.demo .dot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;min-height:0}
+.term{display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--ln);color:var(--mu);font-size:13px}
+.bar label{display:flex;align-items:center;gap:5px;cursor:pointer}.bar .sp{margin-left:auto;display:flex;gap:6px}
+#log{flex:1;overflow:auto;padding:8px 12px;font:13px/1.5 var(--mono);min-height:120px}
+.ln{white-space:pre-wrap;word-break:break-word}
+.ln .ts{color:#5b6190;margin-right:10px}.hide-ts .ts{display:none}
+.ln.tx .tx{color:var(--cy)}.ln.rx .tx{color:var(--tx)}.ln.sys .tx{color:var(--mu);font-style:italic}.ln.err .tx{color:var(--bad)}.ln.plot .tx{color:var(--gold)}
+.inrow{display:flex;gap:8px;padding:10px;border-top:1px solid var(--ln)}
+.inrow input{flex:1;font-family:var(--mono)}
+.side{overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.harp{padding:12px}
+.harp h2,details summary{font:600 13px var(--ui);margin:0}
+.info{display:flex;align-items:baseline;gap:16px;margin:6px 0 10px;color:var(--mu)}
+.info b{color:var(--tx);font:600 28px/1 var(--ui);min-width:3.2ch;display:inline-block}
+.info span b{font-size:15px;min-width:0;font-weight:500}
+.strings{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;height:150px}
+.str{position:relative;padding:0;border-radius:6px;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(#12152b,#171a2e);overflow:hidden}
+.str::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#3a4070;transition:background .3s,box-shadow .3s,width .3s}
+.str.on::before{background:var(--beam);box-shadow:0 0 14px 3px var(--beam);width:3px;transition:none}
+.str.last::before{background:#7d4a68}
+.str i{position:relative;font:11px var(--mono);font-style:normal;color:var(--mu);padding:3px 0;background:#12152bcc;width:100%;text-align:center}
+.str.on i{color:var(--tx)}
+canvas{width:100%;height:84px;display:block;margin-top:8px;border-radius:8px;background:#0f1226}
+details{padding:0}
+details summary{padding:10px 12px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details summary::after{content:"+";color:var(--mu)}details[open] summary::after{content:"–"}
+.grid{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
+.row{display:flex;align-items:center;gap:8px;padding:0 12px 10px;color:var(--mu);font-size:13px}.row input[type=range]{flex:1;accent-color:var(--beam)}.row input[type=number]{width:70px}.row input[type=text]{flex:1;min-width:0}
+.row output{width:3ch;color:var(--tx);text-align:right}
+.mac{display:inline-flex}.mac button:first-child{border-radius:8px 0 0 8px}.mac button:last-child{border-radius:0 8px 8px 0;padding:6px 8px;color:var(--mu)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pn2);border:1px solid var(--cy);padding:8px 14px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.hint{color:var(--mu);font-size:12px;padding:0 12px 12px}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.term{height:70vh}.side{overflow:visible}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>MidiHarp Terminal<small>ESP32 · vl53l0x_JO7</small></h1>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pillTx">Getrennt</span></div>
+  <button class="pri" id="bConn">Verbinden</button>
+  <button id="bAll" title="Alle seriellen Ports anzeigen, falls der ESP32 in der Liste fehlt">Alle Ports</button>
+  <button id="bDemo">Demo</button>
+</header>
+
+<section class="card term">
+  <div class="bar">
+    <label><input type="checkbox" id="oTs" checked>Zeitstempel</label>
+    <label><input type="checkbox" id="oScroll" checked>Autoscroll</label>
+    <label><input type="checkbox" id="oPlot">Plotter-Daten zeigen</label>
+    <div class="sp"><button id="bCopy">Kopieren</button><button id="bSave">Log speichern</button><button id="bClear">Leeren</button></div>
+  </div>
+  <div id="log" role="log" aria-live="off"></div>
+  <div class="inrow">
+    <input id="inp" placeholder="Befehl eingeben, z. B. Moll oder Trans+  (Mehrere mit ; trennen)" autocomplete="off" spellcheck="false">
+    <select id="eol" title="Zeilenende"><option value="n">\n</option><option value="rn">\r\n</option><option value="">ohne</option></select>
+    <button class="pri" id="bSend">Senden</button>
+  </div>
+</section>
+
+<aside class="side">
+  <section class="card harp">
+    <h2>Laser-Harfe</h2>
+    <div class="info"><b id="iNote">–</b><span>Abstand <b id="iDist">–</b> mm</span><span>Anschlag <b id="iVel">–</b></span><span>Töne <b id="iCnt">0</b></span></div>
+    <div class="strings" id="strings"></div>
+    <canvas id="cv" aria-label="Abstand der letzten 30 Sekunden"></canvas>
+    <div class="hint" style="padding:8px 0 0">Saiten anklicken spielt N0–N9. Bei offenem Fokus außerhalb der Eingabe spielen auch die Tasten 0–9.</div>
+  </section>
+
+  <section class="card"><details open><summary>Klang</summary>
+    <div class="row"><span>Anschlag</span><input type="range" id="sVel" min="1" max="127" value="127"><output id="oVel">127</output></div>
+    <div class="row"><span>Lautst.&nbsp;%</span><input type="range" id="sVol" min="0" max="200" value="100"><output id="oVol" style="width:4ch">100</output></div>
+    <div class="row"><span>Instrument</span><input type="number" id="nIns" min="0" max="127" value="0"><button id="bIns">Setzen</button><span>Taste</span><input type="number" id="nTT" min="0" max="127" value="60"><button id="bTT">Spielen</button></div>
+    <div class="grid" data-g="klang"></div>
+  </details></section>
+  <section class="card"><details open><summary>Spiel</summary><div class="grid" data-g="spiel"></div></details></section>
+  <section class="card"><details open><summary>Skalen</summary>
+    <div class="grid" data-g="skalen"></div>
+    <div class="row"><input type="text" id="tKK" placeholder="Eigene Skala: E/ A B C D E F G A E"><button id="bKK">Laden</button></div>
+  </details></section>
+  <section class="card"><details open><summary>Rhythmus &amp; Melodie</summary><div class="grid" data-g="rhythmus"></div></details></section>
+  <section class="card"><details open><summary>System</summary><div class="grid" data-g="system"></div></details></section>
+  <section class="card"><details open><summary>Eigene Tasten</summary>
+    <div class="grid" id="macros"></div>
+    <div class="row"><input type="text" id="mName" placeholder="Name" style="max-width:110px"><input type="text" id="mCmd" placeholder="Befehle, z. B. GDur;Moll"><button id="bMac">Speichern</button></div>
+  </details></section>
+</aside>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), SPP="00001101-0000-1000-8000-00805f9b34fb";
+const GROUPS={
+ klang:[["Prog −","Prog-"],["Prog +","Prog+"],["Pedal","Pedal"],["Pedal aus","PedT"],["Staccato","PedN"],["Länge −","Ped-"],["Länge +","Ped+"],["Modulation","Mod"],["Bank","Bank"]],
+ spiel:[["Trans −","Trans-"],["Trans +","Trans+"],["Oktave −1","C3"],["Oktave 0","C4"],["Oktave +1","C5"],["Halbton ↑","Dis1"],["Halbton aus","Dis0"],["Dur/Moll","Moll"],["Akkord wechseln","Accord"],["Acc 1","Acc1"],["Acc 2","Acc2"],["Acc 3","Acc3"],["Acc 4","Acc4"],["Acc 5","Acc5"]],
+ skalen:["go","GDur","DDur","CDur","ADur","Pygmy","dMoll","Celtic","Amara","Aeolian","Hijaz","PanJo2"].map(n=>[n,n]),
+ rhythmus:[["Melodie","Melodie"],["Intro","Melo2"],["Learn","Learn"],["Metronom","Metro"],["Grove","Grove"],["Tempo −5","M-05"],["Tempo +5","M+05"]],
+ system:[["Stop","Stop"],["Panic","Panic"],["Reset","Reset","danger"],["Status","Status"],["Hilfe","Help"],["Echo","Echo"],["Pads","Pads"],["Poti","Poti"],["LED an","Led_on"],["LED aus","Led_off"],["LED auto","Led_auto"]]
+};
+const NN=["C","C#","D","D#","E","F","F#","G","G#","A","A#","H"];
+const noteName=n=>NN[n%12]+(Math.floor(n/12)-1);
+const enc=new TextEncoder(), pad3=n=>String(Math.round(n)).padStart(3,"0");
+let port=null,reader=null,writer=null,connected=false,isDemo=false,demoTimer=null,buf="",cur=null,count=0;
+let scale=[52,57,59,60,62,64,65,67,69,76], pts=[], hist=[], hi=-1, lastZ=-1;
+const logEl=$("#log");
+
+/* ---------- Log ---------- */
+const ts=()=>{const d=new Date();return d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0")};
+function endLine(){
+  if(cur){const m=cur.lastChild.textContent.match(/(\d{1,3}(?:\s+\d{1,3}){9})\s*$/);
+    if(m){const a=m[1].trim().split(/\s+/).map(Number);if(a.every(v=>v<=127)){scale=a;drawStrings();}}}
+  cur=null;
+}
+function write(text,cls="rx"){
+  const parts=text.split("\n");
+  parts.forEach((p,i)=>{
+    p=p.replace(/\r/g,"");
+    if(p){
+      if(!cur||cur.dataset.c!==cls){endLine();cur=document.createElement("div");cur.className="ln "+cls;cur.dataset.c=cls;
+        cur.innerHTML='<span class="ts"></span><span class="tx"></span>';cur.firstChild.textContent=ts();logEl.append(cur);}
+      cur.lastChild.textContent+=p;
+    }
+    if(i<parts.length-1)endLine();
+  });
+  while(logEl.childElementCount>1500)logEl.firstChild.remove();
+  if($("#oScroll").checked)requestAnimationFrame(()=>logEl.scrollTop=logEl.scrollHeight);
+}
+const sys=t=>write(t+"\n","sys"), err=t=>write(t+"\n","err");
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
+
+/* ---------- Empfang: Text und Plotter-Rahmen trennen ---------- */
+const MARK='[{ "series"';
+function feed(chunk){
+  buf+=chunk;
+  for(;;){
+    const i=buf.indexOf(MARK);
+    if(i<0)break;
+    if(i>0){text(buf.slice(0,i));buf=buf.slice(i);}
+    const j=buf.indexOf("]}]");
+    if(j<0)return;                         // Rahmen noch unvollständig
+    const fr=buf.slice(0,j+3);buf=buf.slice(j+3);
+    try{frame(JSON.parse(fr))}catch(e){text(fr)}
+  }
+  let keep=0;const k=buf.lastIndexOf("[");  // Anfang eines Rahmens am Ende nicht zerreißen
+  if(k>=0&&MARK.startsWith(buf.slice(k)))keep=buf.length-k;
+  text(buf.slice(0,buf.length-keep));buf=buf.slice(buf.length-keep);
+}
+function text(t){t=t.replace(/ç/g,"");if(t)write(t,"rx")}
+function frame(f){
+  const [d,n,v]=f[0].data[0];count++;
+  $("#iNote").textContent=noteName(n);$("#iDist").textContent=d;$("#iVel").textContent=v;$("#iCnt").textContent=count;
+  pts.push({t:performance.now(),d});if(pts.length>300)pts.shift();
+  const z=zoneOf(d);hit(z>=0?z:Math.max(0,scale.indexOf(n)));
+  if($("#oPlot").checked)write(`Dist ${d} mm  Note ${noteName(n)} (${n})  Vel ${v}\n`,"plot");
+}
+const zoneOf=d=>{if(d<140)return -1;const r=d-140,z=Math.floor(r/60);return z<10&&r%60<40?z:-1};
+
+/* ---------- Senden ---------- */
+const hist_=[];let hIdx=0;
+async function send(cmd,quiet){
+  cmd=cmd.trim();if(!cmd)return;
+  if(!connected){toast("Nicht verbunden – oben auf „Verbinden“ oder „Demo“ klicken");return}
+  const eol={n:"\n",rn:"\r\n","":""}[$("#eol").value];
+  if(!quiet)write("» "+cmd+"\n","tx");
+  if(isDemo){demoReply(cmd);return}
+  try{await writer.write(enc.encode(cmd+eol))}catch(e){err("Senden fehlgeschlagen: "+e.message)}
+}
+async function sendMany(s){for(const c of s.split(";")){if(c.trim()){await send(c);await new Promise(r=>setTimeout(r,130))}}}
+$("#inp").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){const v=e.target.value;if(v.trim()){hist_.push(v);hIdx=hist_.length;sendMany(v)}e.target.value=""}
+  else if(e.key==="ArrowUp"&&hist_.length){hIdx=Math.max(0,hIdx-1);e.target.value=hist_[hIdx];e.preventDefault()}
+  else if(e.key==="ArrowDown"){hIdx=Math.min(hist_.length,hIdx+1);e.target.value=hist_[hIdx]||"";e.preventDefault()}
+});
+$("#bSend").onclick=()=>{const i=$("#inp");if(i.value.trim()){hist_.push(i.value);hIdx=hist_.length;sendMany(i.value);i.value=""}i.focus()};
+document.addEventListener("keydown",e=>{if(/^[0-9]$/.test(e.key)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey)send("N"+e.key,true)});
+
+/* ---------- Verbindung (Web Serial über gekoppelten Bluetooth-COM-Port) ---------- */
+function ui(){
+  const p=$("#pill");p.className="pill"+(connected?(isDemo?" on demo":" on"):"");
+  $("#pillTx").textContent=connected?(isDemo?"Demo-Modus":"Verbunden"):"Getrennt";
+  $("#bConn").textContent=connected&&!isDemo?"Trennen":"Verbinden";$("#bDemo").textContent=isDemo?"Demo beenden":"Demo";
+}
+async function connect(all){
+  if(connected){return disconnect()}
+  if(!("serial" in navigator)){err("Dieser Browser kann kein Web Serial. Bitte Chrome oder Edge am Computer nutzen (oder „Demo“ zum Ausprobieren).");return}
+  try{
+    port=all?await navigator.serial.requestPort():await navigator.serial.requestPort({filters:[{bluetoothServiceClassId:SPP}]});
+    await port.open({baudRate:115200});
+    writer=port.writable.getWriter();connected=true;isDemo=false;ui();sys("Verbunden.");readLoop();
+    setTimeout(()=>send("Status",true),500);
+  }catch(e){
+    port=null;
+    if(e.name==="NotFoundError")sys("Kein Port gewählt. Ist der ESP32 unter „MidiHarpESP32“ gekoppelt? Sonst „Alle Ports“ versuchen.");
+    else err("Verbindungsfehler: "+e.message);
+  }
+}
+async function readLoop(){
+  const dec=new TextDecoder();
+  try{
+    while(port&&port.readable&&connected){
+      reader=port.readable.getReader();
+      try{for(;;){const {value,done}=await reader.read();if(done)break;feed(dec.decode(value,{stream:true}))}}
+      finally{reader.releaseLock()}
+    }
+  }catch(e){if(connected)err("Verbindung verloren: "+e.message)}
+  if(connected)await disconnect(true);
+}
+async function disconnect(quiet){
+  const was=connected;connected=false;
+  if(isDemo){clearInterval(demoTimer);isDemo=false}
+  else if(port){
+    try{await reader?.cancel()}catch(e){}
+    try{writer?.releaseLock()}catch(e){}
+    try{await port.close()}catch(e){}
+    port=null;
+  }
+  endLine();ui();if(was&&!quiet)sys("Getrennt.");else if(was)sys("Verbindung beendet.");
+}
+$("#bConn").onclick=()=>connected?disconnect():connect(false);
+$("#bAll").onclick=()=>connect(true);
+$("#bDemo").onclick=()=>{
+  if(isDemo)return disconnect();
+  if(connected)return toast("Erst die echte Verbindung trennen");
+  connected=isDemo=true;ui();sys("Demo-Modus: simulierter ESP32, keine Hardware nötig.");
+  let d=300;
+  demoTimer=setInterval(()=>{
+    d+=(Math.random()-.5)*110;d=Math.max(120,Math.min(760,d));
+    const z=zoneOf(d);if(z>=0&&z!==lastZ){lastZ=z;feed(`[{ "series": ["I1", "I2", "I3" ], "data": [ [${d|0},${scale[z]},127], [3,8,5], [6,7,2] ], "labels": [ "Dist", "Note", "Vol" ]}]`)}
+  },240);
+};
+function demoReply(c){
+  const R={Status:"JO7 v3.00  Sensor:ok  Prog:1  Sound:1  Acc:2  Moll:0\nTrans:0  Dis:0  Pedal:0  Note ms:3500  BPM:120  Vel:127\nSkala: E/ A B C D E F G A E -> "+scale.join(" ")+" \n",
+    Moll:"* Moll *\n",Help:"Demo: alle Befehle siehe README_JO7.md\n",Learn:"- Learn Melodie -\n",Melodie:"- Melodie -\n"};
+  setTimeout(()=>{feed(R[c]||`${c}\n`);feed("ç")},80);
+}
+
+/* ---------- Saiten & Verlauf ---------- */
+function drawStrings(){
+  const s=$("#strings");s.innerHTML="";
+  scale.forEach((n,i)=>{const b=document.createElement("button");b.className="str";b.title="Zone "+i+" – sendet N"+i;
+    b.innerHTML="<i>"+noteName(n)+"</i>";b.onclick=()=>{send("N"+i,true);hit(i)};s.append(b)});
+}
+function hit(z){
+  const k=[...document.querySelectorAll(".str")];
+  k.forEach(e=>e.classList.remove("last"));
+  const e=k[z];if(!e)return;e.classList.add("on","last");setTimeout(()=>e.classList.remove("on"),320);
+}
+function plot(){
+  const c=$("#cv"),r=devicePixelRatio||1,w=c.width=c.clientWidth*r,h=c.height=c.clientHeight*r,g=c.getContext("2d");
+  const Y=d=>d/800*h,now=performance.now(),W=30000;
+  g.font=(9*r)+"px sans-serif";
+  for(let z=0;z<10;z++){g.fillStyle="rgba(111,216,255,.08)";g.fillRect(0,Y(140+60*z),w,Y(40)-0);g.fillStyle="#5b6190";g.fillText(z,3*r,Y(140+60*z)+9*r)}
+  const P=pts.filter(p=>now-p.t<W).map(p=>[w-(now-p.t)/W*w,Y(p.d)]);
+  g.strokeStyle="rgba(255,92,138,.45)";g.lineWidth=r;g.beginPath();P.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();
+  g.fillStyle="#ff5c8a";P.forEach(p=>{g.beginPath();g.arc(p[0],p[1],3*r,0,7);g.fill()});
+}
+setInterval(plot,150);
+
+/* ---------- Tastenfelder ---------- */
+function btn(label,cmd,cls){const b=document.createElement("button");b.textContent=label;if(cls)b.className=cls;
+  b.onclick=()=>{if(cls==="danger"&&!confirm("ESP32 wirklich zurücksetzen und neu starten?"))return;sendMany(cmd)};return b}
+document.querySelectorAll("[data-g]").forEach(g=>GROUPS[g.dataset.g].forEach(([l,c,k])=>g.append(btn(l,c,k))));
+const deb=(id,out,fn)=>{let t;$(id).oninput=e=>{$(out).textContent=e.target.value;clearTimeout(t);t=setTimeout(()=>fn(+e.target.value),150)}};
+deb("#sVel","#oVel",v=>send("VV"+pad3(v)));deb("#sVol","#oVol",v=>send("Vol"+pad3(v)));
+$("#bIns").onclick=()=>send("II"+pad3($("#nIns").value));
+$("#bTT").onclick=()=>send("TT"+pad3($("#nTT").value));
+$("#bKK").onclick=()=>{const v=$("#tKK").value.trim();if(v)send("KK"+v)};
+
+/* ---------- Eigene Tasten ---------- */
+let macros=[];try{macros=JSON.parse(localStorage.getItem("mhMacros")||"[]")}catch(e){}
+function saveMac(){try{localStorage.setItem("mhMacros",JSON.stringify(macros))}catch(e){}}
+function drawMac(){
+  const m=$("#macros");m.innerHTML="";
+  if(!macros.length){m.innerHTML='<span style="color:var(--mu)">Noch keine – unten Name und Befehle eintragen.</span>';return}
+  macros.forEach((x,i)=>{const w=document.createElement("span");w.className="mac";
+    const a=btn(x.n,x.c),d=document.createElement("button");d.textContent="×";d.title="Entfernen";d.onclick=()=>{macros.splice(i,1);saveMac();drawMac()};w.append(a,d);m.append(w)});
+}
+$("#bMac").onclick=()=>{const n=$("#mName").value.trim(),c=$("#mCmd").value.trim();if(!n||!c)return toast("Name und Befehl eintragen");macros.push({n,c});saveMac();drawMac();$("#mName").value=$("#mCmd").value=""};
+
+/* ---------- Log-Werkzeuge ---------- */
+const logText=()=>[...logEl.children].map(l=>(($("#oTs").checked?l.firstChild.textContent+"  ":"")+l.lastChild.textContent)).join("\n");
+$("#oTs").onchange=e=>logEl.classList.toggle("hide-ts",!e.target.checked);
+$("#bClear").onclick=()=>{logEl.innerHTML="";cur=null};
+$("#bCopy").onclick=async()=>{try{await navigator.clipboard.writeText(logText());toast("Log kopiert")}catch(e){toast("Kopieren nicht erlaubt")}};
+$("#bSave").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([logText()],{type:"text/plain"}));a.download="midiharp-log-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+
+drawStrings();drawMac();ui();
+sys("Bereit. Den ESP32 zuerst im Betriebssystem koppeln („MidiHarpESP32“), dann auf „Verbinden“ klicken – oder „Demo“ ausprobieren.");
+</script>
+</body>
+</html>
