@@ -1,0 +1,2534 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="studio-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIDI ↔ Serial Bridge | Linux Web Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-app: #0b0e14;
+      --bg-panel: #131822;
+      --bg-panel-alt: #1a2130;
+      --bg-input: #0e131b;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.3);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --accent-2: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    html[data-theme="midnight-cyan"] {
+      --bg-app: #061019;
+      --bg-panel: #0c1b29;
+      --bg-panel-alt: #12263a;
+      --bg-input: #081420;
+      --border-subtle: rgba(56, 189, 248, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text-main: #ecfeff;
+      --text-muted: #7dd3fc;
+      --accent: #06b6d4;
+      --accent-soft: rgba(6, 182, 212, 0.18);
+      --accent-2: #818cf8;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+    }
+
+    html[data-theme="warm-amber"] {
+      --bg-app: #120e0b;
+      --bg-panel: #1c1612;
+      --bg-panel-alt: #261e18;
+      --bg-input: #140f0c;
+      --border-subtle: rgba(245, 158, 11, 0.18);
+      --border-strong: rgba(245, 158, 11, 0.36);
+      --text-main: #fef3c7;
+      --text-muted: #d6b88d;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.18);
+      --accent-2: #fb923c;
+      --warn: #facc15;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .studio-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+    }
+
+    .studio-subcard {
+      background-color: var(--bg-panel-alt);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .studio-input {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .studio-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .led-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background-color: rgba(148, 163, 184, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      transition: transform 0.06s ease, background-color 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .led-dot.active-rx {
+      background-color: #10b981;
+      box-shadow: 0 0 12px #10b981;
+      transform: scale(1.18);
+    }
+
+    .led-dot.active-tx {
+      background-color: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+      transform: scale(1.18);
+    }
+
+    .led-dot.active-midi-in {
+      background-color: #a855f7;
+      box-shadow: 0 0 12px #a855f7;
+      transform: scale(1.18);
+    }
+
+    .led-dot.active-midi-out {
+      background-color: #f59e0b;
+      box-shadow: 0 0 12px #f59e0b;
+      transform: scale(1.18);
+    }
+
+    /* Piano & Handpan Pad Styling */
+    .piano-key-white {
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      transition: transform 0.05s ease, background 0.08s ease;
+    }
+
+    .piano-key-white.active {
+      background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
+      color: #041014;
+      transform: translateY(2px);
+      box-shadow: 0 0 14px var(--accent-soft);
+    }
+
+    .piano-key-black {
+      background: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      transition: transform 0.05s ease, background 0.08s ease;
+    }
+
+    .piano-key-black.active {
+      background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 100%);
+      color: #041014;
+      transform: translateY(2px);
+      box-shadow: 0 0 14px var(--accent-soft);
+    }
+
+    .handpan-pad {
+      transition: transform 0.08s ease, border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.12s ease;
+    }
+
+    .handpan-pad.active {
+      border-color: var(--accent) !important;
+      background-color: var(--accent-soft) !important;
+      transform: scale(1.04);
+      box-shadow: 0 0 18px var(--accent-soft);
+    }
+
+    .sf-drag {
+      border-color: var(--accent) !important;
+      background-color: var(--accent-soft) !important;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.18);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 lg:p-6">
+  <!-- Nicht-blockierende Toast-Benachrichtigungsleiste -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+    <!-- Top Studio Header -->
+    <header class="studio-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold text-lg"
+             style="background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">MIDI ↔ Serial Bridge</h1>
+            <span class="text-xs font-mono-code px-2 py-0.5 rounded-full"
+                  style="background: var(--accent-soft); color: var(--accent);">Linux Web Studio</span>
+          </div>
+          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--text-muted);">
+            Browserbasierte USB-Serial ↔ ALSA / Qsynth MIDI-Brücke inkl. ESP32-Parser &amp; Backup-Synthesizer
+          </p>
+        </div>
+      </div>
+
+      <!-- Status-LEDs & Header-Steuerung -->
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3">
+        <!-- 4 Live Aktivitäts-LEDs -->
+        <div class="studio-subcard rounded-xl px-3 py-2 flex items-center gap-3 sm:gap-4 text-xs font-mono-code">
+          <div class="flex items-center gap-1.5" title="Eingehende Bytes vom USB-Serial-Port">
+            <span id="ledSerialRx" class="led-dot"></span>
+            <span>SER RX</span>
+          </div>
+          <div class="flex items-center gap-1.5" title="Ausgehende Bytes an USB-Serial-Port">
+            <span id="ledSerialTx" class="led-dot"></span>
+            <span>SER TX</span>
+          </div>
+          <div class="flex items-center gap-1.5" title="Eingehende MIDI-Daten vom MIDI-Input">
+            <span id="ledMidiIn" class="led-dot"></span>
+            <span>MIDI IN</span>
+          </div>
+          <div class="flex items-center gap-1.5" title="Ausgehende MIDI-Daten an Qsynth / Synth">
+            <span id="ledMidiOut" class="led-dot"></span>
+            <span>MIDI OUT</span>
+          </div>
+        </div>
+
+        <!-- Theme-Auswahl & Vollbild -->
+        <div class="flex items-center gap-2">
+          <select id="themeSelect" aria-label="Farbschema wählen"
+                  class="studio-input rounded-xl px-3 py-2 text-xs sm:text-sm font-medium cursor-pointer">
+            <option value="studio-dark">Dark Studio</option>
+            <option value="midnight-cyan">Midnight Cyan</option>
+            <option value="warm-amber">Warm Amber</option>
+          </select>
+
+          <button id="fullscreenBtn" type="button" title="Vollbild umschalten"
+                  class="studio-subcard hover:opacity-90 active:scale-95 rounded-xl p-2.5 text-sm font-semibold cursor-pointer">
+            ⛶
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Browser-Kompatibilitäts-Hinweis (wird nur eingeblendet, wenn APIs fehlen) -->
+    <div id="apiWarningBanner" class="hidden rounded-2xl p-4 border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs sm:text-sm">
+      <div class="font-semibold mb-1">Hinweis zur Browser-Unterstützung unter Linux:</div>
+      <p id="apiWarningText"></p>
+    </div>
+
+    <!-- Haupt-Steuerungs-Grid: Serial Bridge | MIDI Routing | Backup Synth -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- 1. USB Serial Bridge (ESP32 / Arduino) -->
+      <section class="studio-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" id="serialStatusDot" style="background-color: var(--danger);"></span>
+              <h2 class="font-semibold text-base">1. USB Serial Port (ESP32)</h2>
+            </div>
+            <span id="serialStatusBadge" class="text-xs font-mono-code px-2.5 py-1 rounded-lg studio-subcard" style="color: var(--text-muted);">
+              Getrennt
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label for="baudRateSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">Baudrate</label>
+              <select id="baudRateSelect" class="studio-input w-full rounded-xl px-3 py-2.5 text-sm font-mono-code">
+                <option value="115200" selected>115200 (ESP32 Standard)</option>
+                <option value="31250">31250 (Klassisch MIDI)</option>
+                <option value="57600">57600</option>
+                <option value="38400">38400</option>
+                <option value="9600">9600</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="parserModeSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">Stream-Parser</label>
+              <select id="parserModeSelect" class="studio-input w-full rounded-xl px-3 py-2.5 text-sm">
+                <option value="smart-filter" selected>Smart MIDI + Text-Filter</option>
+                <option value="raw-midi">Raw MIDI Byte-Stream</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="studio-subcard rounded-xl p-3 text-xs flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span style="color: var(--text-muted);">Empfangene Bytes / Pakete:</span>
+              <span class="font-mono-code font-semibold"><span id="rxByteCount">0</span> B / <span id="rxMsgCount">0</span> MIDI</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span style="color: var(--text-muted);">Gefilterte Text-Zeilen (Debug):</span>
+              <span class="font-mono-code font-semibold" id="textLineCount">0</span>
+            </div>
+            <label class="flex items-center gap-2 pt-1 border-t cursor-pointer select-none" style="border-color: var(--border-subtle);">
+              <input id="bidirectionalToggle" type="checkbox" checked class="rounded accent-emerald-500 w-4 h-4" />
+              <span>Bidirektional: MIDI-In auch an Serial TX senden</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="connectSerialBtn" type="button"
+                  class="flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+                  style="background-color: var(--accent); color: #051310;">
+            <span>🔌 USB Serial verbinden</span>
+          </button>
+          <button id="disconnectSerialBtn" type="button" disabled
+                  class="rounded-xl px-4 py-3 text-sm font-semibold studio-subcard disabled:opacity-40 cursor-pointer">
+            Trennen
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Web MIDI Routing (Qsynth / ALSA / FluidSynth) -->
+      <section class="studio-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" id="midiStatusDot" style="background-color: var(--warn);"></span>
+              <h2 class="font-semibold text-base">2. MIDI Routing (Qsynth)</h2>
+            </div>
+            <button id="refreshMidiBtn" type="button"
+                    class="text-xs font-medium px-2.5 py-1.5 rounded-lg studio-subcard hover:opacity-90 active:scale-95 cursor-pointer">
+              ↻ Geräte aktualisieren
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-3 mb-3">
+            <div>
+              <label for="midiOutSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">
+                MIDI-Output Ziel (z. B. Qsynth / FluidSynth / VirMIDI)
+              </label>
+              <select id="midiOutSelect" class="studio-input w-full rounded-xl px-3 py-2.5 text-sm">
+                <option value="">-- MIDI-Output wählen --</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="midiInSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">
+                MIDI-Input Quelle (Optional für Rückkanal / Keyboard)
+              </label>
+              <select id="midiInSelect" class="studio-input w-full rounded-xl px-3 py-2.5 text-sm">
+                <option value="">-- Kein MIDI-Input --</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="channelForceSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">Kanal-Routing</label>
+              <select id="channelForceSelect" class="studio-input w-full rounded-xl px-2.5 py-2 text-xs">
+                <option value="orig" selected>Original-Kanal beibehalten</option>
+                <option value="1">Auf Kanal 1 zwingen</option>
+                <option value="2">Auf Kanal 2 zwingen</option>
+                <option value="3">Auf Kanal 3 zwingen</option>
+                <option value="10">Auf Kanal 10 (Drums)</option>
+              </select>
+            </div>
+            <div>
+              <label for="programSendSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">GM Klang senden</label>
+              <select id="programSendSelect" class="studio-input w-full rounded-xl px-2.5 py-2 text-xs">
+                <option value="">-- Program Change --</option>
+                <option value="114">115: Steel Drums / Handpan</option>
+                <option value="12">13: Marimba</option>
+                <option value="11">12: Vibraphone</option>
+                <option value="46">47: Orchestral Harp</option>
+                <option value="0">1: Acoustic Grand Piano</option>
+                <option value="88">89: Warm Pad</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="testNoteBtn" type="button"
+                  class="rounded-xl px-3 py-3 text-xs sm:text-sm font-semibold studio-subcard hover:opacity-90 active:scale-95 cursor-pointer">
+            🎵 Test-Note (D3 / C4)
+          </button>
+          <button id="panicBtn" type="button"
+                  class="rounded-xl px-3 py-3 text-xs sm:text-sm font-semibold border border-red-500/40 bg-red-500/15 text-red-300 hover:bg-red-500/25 active:scale-95 cursor-pointer">
+            🛑 Panic (All Off)
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Integrierter Backup-Synthesizer (Web Audio API) -->
+      <section class="studio-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" id="synthStatusDot" style="background-color: var(--accent);"></span>
+              <h2 class="font-semibold text-base">3. Backup-Synth (Browser)</h2>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold px-2.5 py-1 rounded-lg studio-subcard">
+              <input id="internalSynthToggle" type="checkbox" checked class="rounded accent-emerald-500 w-4 h-4" />
+              <span>Aktiv</span>
+            </label>
+          </div>
+
+          <p class="text-xs mb-3" style="color: var(--text-muted);">
+            Spielt eingehende MIDI-Noten sofort im Browser ab – ideal zum Testen ohne Qsynth.
+          </p>
+
+          <div class="flex flex-col gap-3">
+            <div>
+              <label for="synthPresetSelect" class="block text-xs font-medium mb-1" style="color: var(--text-muted);">Klangcharakter</label>
+              <select id="synthPresetSelect" class="studio-input w-full rounded-xl px-3 py-2.5 text-sm">
+                <option value="handpan" selected>Handpan / Steel Tongue (Warm + Obertöne)</option>
+                <option value="marimba">Marimba / Holzklang</option>
+                <option value="warmpad">Warm Ambient Pad</option>
+                <option value="epiano">E-Piano Bell</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span style="color: var(--text-muted);">Master-Lautstärke</span>
+                <span id="synthVolumeLabel" class="font-mono-code font-semibold">75%</span>
+              </div>
+              <input id="synthVolumeSlider" type="range" min="0" max="100" value="75"
+                     class="w-full accent-emerald-500 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- SoundFont-Loader (SF2) -->
+        <div class="studio-subcard rounded-xl p-3 flex flex-col gap-2.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold">🎼 Eigene SoundFonts (.sf2)</span>
+            <span id="sfStatusBadge" class="font-mono-code" style="color: var(--text-muted);">keine geladen</span>
+          </div>
+
+          <button id="sfDropZone" type="button"
+                  class="studio-input rounded-lg px-3 py-3 text-center cursor-pointer hover:opacity-90"
+                  style="border-style: dashed;">
+            📂 SoundFont laden – klicken oder .sf2 hier ablegen
+          </button>
+          <input id="sfFileInput" type="file" accept=".sf2,.sf3" multiple class="hidden" />
+
+          <div id="sfProgressWrap" class="hidden h-1.5 rounded-full overflow-hidden" style="background: var(--bg-input);">
+            <div id="sfProgressBar" class="h-full" style="width: 0%; background: var(--accent); transition: width 0.1s linear;"></div>
+          </div>
+          <div id="sfInfoText" class="font-mono-code" style="color: var(--text-muted);"></div>
+
+          <div id="sfControls" class="hidden">
+            <div class="flex flex-col gap-2.5">
+              <div>
+                <label for="sfFileSelect" class="block font-medium mb-1" style="color: var(--text-muted);">Aktive SoundFont</label>
+                <div class="flex gap-2">
+                  <select id="sfFileSelect" class="studio-input flex-1 min-w-0 rounded-lg px-2.5 py-2 text-xs"></select>
+                  <button id="sfRemoveBtn" type="button" title="Aktive SoundFont entfernen"
+                          class="studio-input rounded-lg px-2.5 py-2 cursor-pointer hover:opacity-90">🗑</button>
+                </div>
+              </div>
+              <div>
+                <label for="sfPresetSelect" class="block font-medium mb-1" style="color: var(--text-muted);">Preset (Bank:Programm)</label>
+                <select id="sfPresetSelect" class="studio-input w-full rounded-lg px-2.5 py-2 text-xs"></select>
+              </div>
+              <label class="flex items-start gap-2 cursor-pointer select-none">
+                <input id="sfFollowProgram" type="checkbox" checked class="rounded accent-emerald-500 w-4 h-4 mt-0.5" />
+                <span>Program Change / Bank Select folgen (GM-konform, Kanal 10 = Drums)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-subcard rounded-xl p-3 flex items-center justify-between text-xs">
+          <div>
+            <div class="font-medium">Sustain / Hold (CC 64)</div>
+            <div id="sustainStatusText" class="font-mono-code" style="color: var(--text-muted);">AUS (0)</div>
+          </div>
+          <div class="text-right">
+            <div class="font-medium">Pitch Bend</div>
+            <div id="pitchBendText" class="font-mono-code" style="color: var(--text-muted);">0</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Noten-Visualizer & Handpan / Klaviatur-Ansicht -->
+    <section class="studio-card rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+          <h2 class="font-semibold text-base">Live-Noten-Visualizer (Handpan-Zonen &amp; Klaviatur)</h2>
+          <p class="text-xs" style="color: var(--text-muted);">
+            Klicke auf Pads oder Tasten zum manuellen Triggern (sendet an Qsynth, Backup-Synth &amp; Serial TX)
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono-code">
+          <span class="studio-subcard px-2.5 py-1.5 rounded-lg">
+            Letzte Note: <strong id="lastNoteBadge" style="color: var(--accent);">--</strong>
+          </span>
+          <span class="studio-subcard px-2.5 py-1.5 rounded-lg">
+            Velocity: <strong id="lastVelBadge">--</strong>
+          </span>
+          <span class="studio-subcard px-2.5 py-1.5 rounded-lg">
+            Letzter CC: <strong id="lastCcBadge">--</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Handpan / ESP32-Skalen-Pads (A-Moll / Kurd Standard aus dem ESP32-Sketch) -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium" style="color: var(--text-muted);">
+            ESP32 Handpan-Zonen (JoTone 0–9 · A-Moll / Kurd Default: E3, A3, B3, C4, D4, E4, F4, G4, A4, E5)
+          </span>
+          <select id="scalePresetSelect" class="studio-input rounded-lg px-2.5 py-1 text-xs">
+            <option value="amoll" selected>A-Moll (ESP32 Standard)</option>
+            <option value="dmoll">D-Moll / Kurd (D3–D5)</option>
+            <option value="pygmy">F Pygmy (D3–D5)</option>
+            <option value="hijaz">D Hijaz (D3–D5)</option>
+          </select>
+        </div>
+        <div id="handpanPadsGrid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2"></div>
+      </div>
+
+      <!-- 2-Oktaven Klaviatur (C3 bis B4) -->
+      <div class="overflow-x-auto pb-1">
+        <div id="pianoKeyboard" class="relative flex h-28 min-w-[640px] select-none rounded-xl overflow-hidden border"
+             style="border-color: var(--border-strong);"></div>
+      </div>
+    </section>
+
+    <!-- Echtzeit-Monitor & Log-Konsole -->
+    <section class="studio-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <h2 class="font-semibold text-base">Echtzeit-MIDI- &amp; Serial-Monitor</h2>
+          <span id="logCounterBadge" class="text-xs font-mono-code px-2 py-0.5 rounded-md studio-subcard" style="color: var(--text-muted);">
+            0 Einträge
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="logFilterSelect" class="studio-input rounded-xl px-3 py-2 text-xs">
+            <option value="all" selected>Alle Nachrichten</option>
+            <option value="midi">Nur MIDI (Note/CC/Bend)</option>
+            <option value="serial-text">Nur ESP32 Debug-Text</option>
+            <option value="tx">Nur Ausgehend (TX)</option>
+          </select>
+
+          <button id="pauseLogBtn" type="button"
+                  class="studio-subcard hover:opacity-90 rounded-xl px-3 py-2 text-xs font-medium cursor-pointer">
+            ⏸ Pause
+          </button>
+          <button id="exportLogBtn" type="button"
+                  class="studio-subcard hover:opacity-90 rounded-xl px-3 py-2 text-xs font-medium cursor-pointer">
+            ⬇ Log speichern
+          </button>
+          <button id="clearLogBtn" type="button"
+                  class="studio-subcard hover:opacity-90 rounded-xl px-3 py-2 text-xs font-medium cursor-pointer">
+            🗑 Leeren
+          </button>
+        </div>
+      </div>
+
+      <div id="monitorLogBox"
+           class="studio-input rounded-xl p-3 h-64 overflow-y-auto font-mono-code text-xs leading-relaxed flex flex-col gap-1">
+        <div style="color: var(--text-muted);">
+          [Bereit] Verbinde deinen ESP32 per USB Serial (115200 Baud) und wähle Qsynth als MIDI-Output.
+        </div>
+      </div>
+    </section>
+
+    <!-- Aufklappbare Linux-Hilfe & Schnellstart -->
+    <section class="studio-card rounded-2xl overflow-hidden">
+      <button id="toggleHelpBtn" type="button"
+              class="w-full p-4 sm:px-5 flex items-center justify-between text-left font-semibold text-sm sm:text-base cursor-pointer hover:opacity-95">
+        <span>🐧 Linux-Setup-Hilfe (Chrome / Chromium, dialout-Gruppe, Qsynth &amp; virMIDI)</span>
+        <span id="helpChevron" class="font-mono-code text-sm">▼</span>
+      </button>
+
+      <div id="linuxHelpContent" class="hidden px-4 sm:px-5 pb-5 pt-1 border-t text-xs sm:text-sm space-y-3"
+           style="border-color: var(--border-subtle); color: var(--text-muted);">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+          <div class="studio-subcard rounded-xl p-3.5">
+            <div class="font-semibold mb-1" style="color: var(--text-main);">1. Browser-Voraussetzung</div>
+            <p>
+              Nutze unter Linux <strong>Google Chrome</strong>, <strong>Chromium</strong>, <strong>Brave</strong> oder <strong>Microsoft Edge</strong> (Firefox unterstützt derzeit keine Web Serial API).
+            </p>
+          </div>
+
+          <div class="studio-subcard rounded-xl p-3.5">
+            <div class="font-semibold mb-1" style="color: var(--text-main);">2. USB-Rechte (/dev/ttyUSB0)</div>
+            <p class="mb-1.5">Falls der USB-Port nicht geöffnet werden kann, Benutzer zur <code class="font-mono-code">dialout</code>-Gruppe hinzufügen:</p>
+            <code class="block studio-input rounded-lg p-2 font-mono-code text-xs select-all">sudo usermod -aG dialout $USER</code>
+          </div>
+
+          <div class="studio-subcard rounded-xl p-3.5">
+            <div class="font-semibold mb-1" style="color: var(--text-main);">3. Qsynth &amp; virtueller MIDI-Port</div>
+            <p class="mb-1.5">Starte zuerst <strong>Qsynth</strong> (mit geladenem SoundFont) oder lade bei Bedarf einen ALSA-MIDI-Port:</p>
+            <code class="block studio-input rounded-lg p-2 font-mono-code text-xs select-all">sudo modprobe snd-virmidi</code>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * LINUX WEB MIDI <-> SERIAL BRIDGE
+     * Architektur:
+     *  1. State & Konfiguration
+     *  2. Musiktheorie & Noten-Hilfsfunktionen
+     *  3. Integrierter Web-Audio-Backup-Synthesizer (Polyphon + Sustain + PitchBend)
+     *  4. Echtzeit-MIDI-Byte-Stream-Parser (inkl. Running Status & ESP32 Text-Filter)
+     *  5. Web Serial API Handler (Verbinden, Lesen, Senden)
+     *  6. Web MIDI API Handler (Geräteerkennung, Routing, Panic)
+     *  7. Interaktiver Visualizer (Handpan-Zonen & Klaviatur) & Monitor-Log
+     *  8. SoundFont-Unterstützung (SF2-Parser + Web-Audio-Sampler, eigene .sf2 laden)
+     * ============================================================================
+     */
+
+    // --- 1. Zentraler Anwendungszustand ---
+    const state = {
+      serialPort: null,
+      serialReader: null,
+      serialWriter: null,
+      serialConnected: false,
+      keepReading: false,
+      rxBytes: 0,
+      rxMidiMessages: 0,
+      textLines: 0,
+
+      midiAccess: null,
+      selectedMidiOutId: '',
+      selectedMidiInId: '',
+      activeNotes: new Set(),
+
+      logPaused: false,
+      logEntries: [],
+      maxLogEntries: 250,
+
+      sustainPedal: false,
+      pitchBendValue: 0,
+      currentScale: 'amoll',
+
+      soundFonts: [],
+      sfActiveId: null,
+      sfSelectedPresetIdx: 0,
+      sfChannelPreset: new Array(16).fill(null),
+      channelBank: new Array(16).fill(0)
+    };
+
+    const SCALES = {
+      amoll: {
+        name: 'A-Moll (ESP32 Standard)',
+        notes: [52, 57, 59, 60, 62, 64, 65, 67, 69, 76] // E3, A3, B3, C4, D4, E4, F4, G4, A4, E5
+      },
+      dmoll: {
+        name: 'D-Moll / Kurd',
+        notes: [50, 57, 58, 60, 62, 64, 65, 67, 69, 74] // D3, A3, A#3, C4, D4, E4, F4, G4, A4, D5
+      },
+      pygmy: {
+        name: 'F Pygmy',
+        notes: [50, 55, 57, 58, 62, 65, 67, 69, 70, 74] // D3, G3, A3, A#3, D4, F4, G4, A4, A#4, D5
+      },
+      hijaz: {
+        name: 'D Hijaz',
+        notes: [50, 57, 60, 63, 67, 72, 69, 66, 62, 74] // D3, A3, C4, D#4, G4, C5, A4, F#4, D4, D5
+      }
+    };
+
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+    function midiNoteToName(note) {
+      const clamped = Math.max(0, Math.min(127, note));
+      const octave = Math.floor(clamped / 12) - 1;
+      const name = NOTE_NAMES[clamped % 12];
+      return `${name}${octave}`;
+    }
+
+    function midiNoteToFreq(note, pitchBend = 0) {
+      // Standard Pitch Bend Range: +/- 2 Halbtöne
+      const bendSemitones = (pitchBend / 8192) * 2;
+      return 440 * Math.pow(2, (note - 69 + bendSemitones) / 12);
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes)
+        .map(b => b.toString(16).toUpperCase().padStart(2, '0'))
+        .join(' ');
+    }
+
+    // --- UI Element Referenzen ---
+    const els = {
+      toastContainer: document.getElementById('toastContainer'),
+      themeSelect: document.getElementById('themeSelect'),
+      fullscreenBtn: document.getElementById('fullscreenBtn'),
+      apiWarningBanner: document.getElementById('apiWarningBanner'),
+      apiWarningText: document.getElementById('apiWarningText'),
+
+      ledSerialRx: document.getElementById('ledSerialRx'),
+      ledSerialTx: document.getElementById('ledSerialTx'),
+      ledMidiIn: document.getElementById('ledMidiIn'),
+      ledMidiOut: document.getElementById('ledMidiOut'),
+
+      serialStatusDot: document.getElementById('serialStatusDot'),
+      serialStatusBadge: document.getElementById('serialStatusBadge'),
+      baudRateSelect: document.getElementById('baudRateSelect'),
+      parserModeSelect: document.getElementById('parserModeSelect'),
+      rxByteCount: document.getElementById('rxByteCount'),
+      rxMsgCount: document.getElementById('rxMsgCount'),
+      textLineCount: document.getElementById('textLineCount'),
+      bidirectionalToggle: document.getElementById('bidirectionalToggle'),
+      connectSerialBtn: document.getElementById('connectSerialBtn'),
+      disconnectSerialBtn: document.getElementById('disconnectSerialBtn'),
+
+      midiStatusDot: document.getElementById('midiStatusDot'),
+      refreshMidiBtn: document.getElementById('refreshMidiBtn'),
+      midiOutSelect: document.getElementById('midiOutSelect'),
+      midiInSelect: document.getElementById('midiInSelect'),
+      channelForceSelect: document.getElementById('channelForceSelect'),
+      programSendSelect: document.getElementById('programSendSelect'),
+      testNoteBtn: document.getElementById('testNoteBtn'),
+      panicBtn: document.getElementById('panicBtn'),
+
+      internalSynthToggle: document.getElementById('internalSynthToggle'),
+      synthStatusDot: document.getElementById('synthStatusDot'),
+      synthPresetSelect: document.getElementById('synthPresetSelect'),
+      sfDropZone: document.getElementById('sfDropZone'),
+      sfFileInput: document.getElementById('sfFileInput'),
+      sfProgressWrap: document.getElementById('sfProgressWrap'),
+      sfProgressBar: document.getElementById('sfProgressBar'),
+      sfInfoText: document.getElementById('sfInfoText'),
+      sfStatusBadge: document.getElementById('sfStatusBadge'),
+      sfControls: document.getElementById('sfControls'),
+      sfFileSelect: document.getElementById('sfFileSelect'),
+      sfRemoveBtn: document.getElementById('sfRemoveBtn'),
+      sfPresetSelect: document.getElementById('sfPresetSelect'),
+      sfFollowProgram: document.getElementById('sfFollowProgram'),
+      synthVolumeSlider: document.getElementById('synthVolumeSlider'),
+      synthVolumeLabel: document.getElementById('synthVolumeLabel'),
+      sustainStatusText: document.getElementById('sustainStatusText'),
+      pitchBendText: document.getElementById('pitchBendText'),
+
+      lastNoteBadge: document.getElementById('lastNoteBadge'),
+      lastVelBadge: document.getElementById('lastVelBadge'),
+      lastCcBadge: document.getElementById('lastCcBadge'),
+      scalePresetSelect: document.getElementById('scalePresetSelect'),
+      handpanPadsGrid: document.getElementById('handpanPadsGrid'),
+      pianoKeyboard: document.getElementById('pianoKeyboard'),
+
+      monitorLogBox: document.getElementById('monitorLogBox'),
+      logCounterBadge: document.getElementById('logCounterBadge'),
+      logFilterSelect: document.getElementById('logFilterSelect'),
+      pauseLogBtn: document.getElementById('pauseLogBtn'),
+      exportLogBtn: document.getElementById('exportLogBtn'),
+      clearLogBtn: document.getElementById('clearLogBtn'),
+
+      toggleHelpBtn: document.getElementById('toggleHelpBtn'),
+      helpChevron: document.getElementById('helpChevron'),
+      linuxHelpContent: document.getElementById('linuxHelpContent')
+    };
+
+    // --- Toast Helper (ohne alert/confirm) ---
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'border-sky-500/40 bg-slate-900/95 text-sky-100',
+        success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-100',
+        warn: 'border-amber-500/40 bg-slate-900/95 text-amber-100',
+        error: 'border-red-500/40 bg-slate-900/95 text-red-100'
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm shadow-lg transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+
+    // --- LED Blink Helper ---
+    const ledTimers = {};
+    function pulseLed(element, activeClass) {
+      element.classList.add(activeClass);
+      clearTimeout(ledTimers[activeClass]);
+      ledTimers[activeClass] = setTimeout(() => {
+        element.classList.remove(activeClass);
+      }, 95);
+    }
+
+    // --- 3a. SoundFont-Engine: SF2-Parser + Web-Audio-Sampler ---
+    class SoundFontFile {
+      constructor(buffer, fileName) {
+        this.fileName = fileName;
+        this.sampleCache = new Map();
+        this.regionCache = new Map();
+        this.parse(buffer);
+      }
+
+      parse(buffer) {
+        const dv = new DataView(buffer);
+        const u8 = (o) => dv.getUint8(o);
+        const u16 = (o) => dv.getUint16(o, true);
+        const s16 = (o) => dv.getInt16(o, true);
+        const u32 = (o) => dv.getUint32(o, true);
+        const str4 = (o) => String.fromCharCode(u8(o), u8(o + 1), u8(o + 2), u8(o + 3));
+        const zstr = (o, max) => {
+          let s = '';
+          for (let i = 0; i < max; i++) {
+            const c = u8(o + i);
+            if (c === 0) break;
+            s += String.fromCharCode(c);
+          }
+          return s.trim();
+        };
+
+        if (buffer.byteLength < 12 || str4(0) !== 'RIFF' || str4(8) !== 'sfbk') {
+          throw new Error('Keine gültige SoundFont-Datei (RIFF/sfbk-Kennung fehlt).');
+        }
+
+        const fileEnd = Math.min(buffer.byteLength, 8 + u32(4));
+
+        const readSubChunks = (start, stop) => {
+          const out = {};
+          let p = start;
+          while (p + 8 <= stop) {
+            const id = str4(p);
+            const size = u32(p + 4);
+            out[id] = { off: p + 8, size: Math.max(0, Math.min(size, buffer.byteLength - (p + 8))) };
+            p += 8 + size + (size & 1);
+          }
+          return out;
+        };
+
+        let info = {};
+        let sdta = {};
+        let pdta = {};
+        let pos = 12;
+        while (pos + 12 <= fileEnd) {
+          const id = str4(pos);
+          const size = u32(pos + 4);
+          const body = pos + 8;
+          if (id === 'LIST') {
+            const type = str4(body);
+            const subs = readSubChunks(body + 4, Math.min(body + size, fileEnd));
+            if (type === 'INFO') info = subs;
+            else if (type === 'sdta') sdta = subs;
+            else if (type === 'pdta') pdta = subs;
+          }
+          pos = body + size + (size & 1);
+        }
+
+        for (const need of ['phdr', 'pbag', 'pgen', 'inst', 'ibag', 'igen', 'shdr']) {
+          if (!pdta[need]) throw new Error(`SoundFont-Daten unvollständig (Chunk „${need}“ fehlt).`);
+        }
+        if (!sdta.smpl) throw new Error('Keine Sample-Daten (smpl) in der Datei gefunden.');
+
+        this.name = info.INAM ? zstr(info.INAM.off, Math.min(info.INAM.size, 256)) : '';
+        if (!this.name) this.name = this.fileName.replace(/\.sf[23]$/i, '');
+
+        const records = (chunk, recSize, fn) => {
+          const n = Math.floor(chunk.size / recSize);
+          const arr = new Array(n);
+          for (let i = 0; i < n; i++) arr[i] = fn(chunk.off + i * recSize);
+          return arr;
+        };
+        const genRec = (o) => ({ oper: u16(o), s16: s16(o + 2), u16: u16(o + 2), lo: u8(o + 2), hi: u8(o + 3) });
+
+        this.phdr = records(pdta.phdr, 38, (o) => ({
+          name: zstr(o, 20), preset: u16(o + 20), bank: u16(o + 22), bagNdx: u16(o + 24)
+        }));
+        this.pbag = records(pdta.pbag, 4, (o) => ({ genNdx: u16(o) }));
+        this.pgen = records(pdta.pgen, 4, genRec);
+        this.inst = records(pdta.inst, 22, (o) => ({ name: zstr(o, 20), bagNdx: u16(o + 20) }));
+        this.ibag = records(pdta.ibag, 4, (o) => ({ genNdx: u16(o) }));
+        this.igen = records(pdta.igen, 4, genRec);
+
+        const shdrAll = records(pdta.shdr, 46, (o) => ({
+          name: zstr(o, 20),
+          start: u32(o + 20), end: u32(o + 24),
+          startLoop: u32(o + 28), endLoop: u32(o + 32),
+          rate: u32(o + 36),
+          originalPitch: u8(o + 40),
+          pitchCorrection: dv.getInt8(o + 41),
+          type: u16(o + 44)
+        }));
+        this.samples = shdrAll.slice(0, Math.max(0, shdrAll.length - 1)); // letzter Eintrag = EOS
+
+        if (this.samples.some((s) => (s.type & 0x10) !== 0)) {
+          throw new Error('SF3 (Ogg-komprimierte Samples) wird nicht unterstützt – bitte eine unkomprimierte .sf2 verwenden.');
+        }
+
+        const smpl = sdta.smpl;
+        const byteLen = smpl.size - (smpl.size & 1);
+        this.pcm = (smpl.off % 2 === 0)
+          ? new Int16Array(buffer, smpl.off, byteLen / 2)
+          : new Int16Array(buffer.slice(smpl.off, smpl.off + byteLen));
+
+        const presets = [];
+        for (let i = 0; i < this.phdr.length - 1; i++) {
+          const h = this.phdr[i];
+          presets.push({ name: h.name || `Preset ${h.preset}`, preset: h.preset, bank: h.bank, hdrIndex: i });
+        }
+        if (!presets.length) throw new Error('Die SoundFont enthält keine Presets.');
+        presets.sort((a, b) => (a.bank - b.bank) || (a.preset - b.preset));
+        presets.forEach((p, i) => { p.idx = i; });
+
+        this.presets = presets;
+        this.byBankProgram = new Map(presets.map((p) => [p.bank * 256 + p.preset, p]));
+        this.defaultPreset = this.findPreset(0, 0) || presets.find((p) => p.bank !== 128) || presets[0];
+        this.drumPreset = presets.find((p) => p.bank === 128) || null;
+      }
+
+      findPreset(bank, program) {
+        return this.byBankProgram.get(bank * 256 + program) || null;
+      }
+
+      _zones(hdrs, bags, gens, idx) {
+        const out = [];
+        const b0 = hdrs[idx].bagNdx;
+        const b1 = hdrs[idx + 1].bagNdx;
+        for (let b = b0; b < b1 && b + 1 < bags.length; b++) {
+          const g0 = bags[b].genNdx;
+          const g1 = bags[b + 1].genNdx;
+          const z = {};
+          for (let k = g0; k < g1 && k < gens.length; k++) z[gens[k].oper] = gens[k];
+          out.push(z);
+        }
+        return out;
+      }
+
+      _buildRegions(preset) {
+        const regions = [];
+        const pZones = this._zones(this.phdr, this.pbag, this.pgen, preset.hdrIndex);
+        let pGlobal = null;
+
+        pZones.forEach((pz, pi) => {
+          if (!pz[41]) {
+            if (pi === 0) pGlobal = pz;
+            return;
+          }
+          const instIndex = pz[41].u16;
+          if (instIndex >= this.inst.length - 1) return;
+
+          const iZones = this._zones(this.inst, this.ibag, this.igen, instIndex);
+          let iGlobal = null;
+
+          iZones.forEach((iz, ii) => {
+            if (!iz[53]) {
+              if (ii === 0) iGlobal = iz;
+              return;
+            }
+            const sampleIdx = iz[53].u16;
+            if (sampleIdx >= this.samples.length) return;
+
+            const iv = (op, d) => {
+              const r = iz[op] || (iGlobal && iGlobal[op]);
+              return r ? r.s16 : d;
+            };
+            const pv = (op) => {
+              const r = pz[op] || (pGlobal && pGlobal[op]);
+              return r ? r.s16 : 0;
+            };
+            const rangeOf = (op, zone, glob) => {
+              const r = zone[op] || (glob && glob[op]);
+              return r ? [r.lo, r.hi] : [0, 127];
+            };
+
+            const [kiLo, kiHi] = rangeOf(43, iz, iGlobal);
+            const [kpLo, kpHi] = rangeOf(43, pz, pGlobal);
+            const [viLo, viHi] = rangeOf(44, iz, iGlobal);
+            const [vpLo, vpHi] = rangeOf(44, pz, pGlobal);
+            const keyLo = Math.max(kiLo, kpLo);
+            const keyHi = Math.min(kiHi, kpHi);
+            const velLo = Math.max(viLo, vpLo);
+            const velHi = Math.min(viHi, vpHi);
+            if (keyLo > keyHi || velLo > velHi) return;
+
+            regions.push({
+              keyLo, keyHi, velLo, velHi, sampleIdx,
+              startOff: iv(0, 0) + iv(4, 0) * 32768,
+              loopStartOff: iv(2, 0) + iv(45, 0) * 32768,
+              loopEndOff: iv(3, 0) + iv(50, 0) * 32768,
+              fc: iv(8, 13500) + pv(8),
+              q: Math.max(0, iv(9, 0) + pv(9)),
+              pan: iv(17, 0) + pv(17),
+              delay: iv(33, -12000) + pv(33),
+              attack: iv(34, -12000) + pv(34),
+              hold: iv(35, -12000) + pv(35),
+              decay: iv(36, -12000) + pv(36),
+              sustain: iv(37, 0) + pv(37),
+              release: iv(38, -12000) + pv(38),
+              keyHold: iv(39, 0) + pv(39),
+              keyDecay: iv(40, 0) + pv(40),
+              attenuation: iv(48, 0) + pv(48),
+              coarse: iv(51, 0) + pv(51),
+              fine: iv(52, 0) + pv(52),
+              scaleTuning: iv(56, 100) + pv(56),
+              modes: iv(54, 0),
+              exclusive: iv(57, 0),
+              rootKey: iv(58, -1)
+            });
+          });
+        });
+        return regions;
+      }
+
+      matchRegions(preset, note, vel) {
+        let regions = this.regionCache.get(preset.idx);
+        if (!regions) {
+          try {
+            regions = this._buildRegions(preset);
+          } catch (err) {
+            addLogEntry('error', `[SoundFont] Preset „${preset.name}“ defekt: ${err.message}`);
+            regions = [];
+          }
+          this.regionCache.set(preset.idx, regions);
+        }
+        return regions.filter((r) => note >= r.keyLo && note <= r.keyHi && vel >= r.velLo && vel <= r.velHi);
+      }
+
+      getSampleBuffer(ctx, idx) {
+        let entry = this.sampleCache.get(idx);
+        if (entry) return entry;
+        const h = this.samples[idx];
+        if (!h) return null;
+
+        const start = Math.min(h.start, this.pcm.length);
+        const end = Math.min(h.end, this.pcm.length);
+        const len = end - start;
+        if (len < 2) return null;
+
+        const rate = h.rate > 0 ? h.rate : 44100;
+        const bufRate = Math.min(96000, Math.max(8000, rate));
+        const buffer = ctx.createBuffer(1, len, bufRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = this.pcm[start + i] / 32768;
+
+        entry = { buffer, header: h, start, bufRate, ratio: rate / bufRate };
+        this.sampleCache.set(idx, entry);
+        return entry;
+      }
+    }
+
+    class SoundFontSampler {
+      constructor(synth) {
+        this.synth = synth;
+        this.bus = null;
+        this.allVoices = new Set();
+        this.groups = new Map();
+        this.sustained = new Set();
+        this.maxVoices = 96;
+      }
+
+      ensureBus() {
+        if (this.bus) return this.bus;
+        const ctx = this.synth.ctx;
+        this.bus = ctx.createGain();
+        this.bus.gain.value = 0.8;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -10;
+        comp.knee.value = 10;
+        comp.ratio.value = 8;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.15;
+        this.bus.connect(comp);
+        comp.connect(this.synth.masterGain);
+        return this.bus;
+      }
+
+      bendCents() {
+        return (state.pitchBendValue / 8192) * 200;
+      }
+
+      resolvePreset(font, ch) {
+        if (els.sfFollowProgram.checked) {
+          const override = state.sfChannelPreset[ch];
+          if (override && font.presets[override.idx] === override) return override;
+          if (ch === 9 && font.drumPreset) return font.drumPreset;
+        }
+        return font.presets[state.sfSelectedPresetIdx] || font.defaultPreset;
+      }
+
+      noteOn(note, velocity, ch) {
+        const font = getActiveSoundFont();
+        if (!font) return;
+        const preset = this.resolvePreset(font, ch);
+        if (!preset) return;
+
+        const regions = font.matchRegions(preset, note, velocity);
+        const key = ch * 128 + note;
+        this.sustained.delete(key);
+        this.releaseGroup(key, true);
+        if (!regions.length) return;
+
+        // Exclusive Class (z. B. Hi-Hat offen/geschlossen) – vor dem Start der neuen Stimmen
+        const classes = new Set(regions.map((r) => r.exclusive).filter(Boolean));
+        if (classes.size) {
+          for (const v of this.allVoices) {
+            if (v.ch === ch && !v.released && classes.has(v.exclusive)) this.releaseVoice(v, true);
+          }
+        }
+
+        const voices = [];
+        for (const region of regions) {
+          const voice = this.startVoice(font, region, note, velocity, ch, key);
+          if (voice) voices.push(voice);
+        }
+        if (voices.length) this.groups.set(key, voices);
+        this.enforcePolyphony();
+      }
+
+      startVoice(font, region, note, velocity, ch, key) {
+        const ctx = this.synth.ctx;
+        const sb = font.getSampleBuffer(ctx, region.sampleIdx);
+        if (!sb) return null;
+
+        const h = sb.header;
+        const now = ctx.currentTime;
+        const nodes = [];
+
+        // --- Tonhöhe ---
+        const src = ctx.createBufferSource();
+        src.buffer = sb.buffer;
+        const root = (region.rootKey >= 0 && region.rootKey <= 127)
+          ? region.rootKey
+          : (h.originalPitch <= 127 ? h.originalPitch : 60);
+        const cents = (note - root) * region.scaleTuning + region.coarse * 100 + region.fine + h.pitchCorrection;
+        src.playbackRate.value = sb.ratio * Math.pow(2, cents / 1200);
+        src.detune.value = this.bendCents();
+        nodes.push(src);
+
+        // --- Loop ---
+        const frames = sb.buffer.length;
+        const loopMode = region.modes & 3;
+        const ls = (h.startLoop - sb.start) + region.loopStartOff;
+        const le = (h.endLoop - sb.start) + region.loopEndOff;
+        if ((loopMode === 1 || loopMode === 3) && le - ls >= 8 && ls >= 0 && le <= frames) {
+          src.loop = true;
+          src.loopStart = ls / sb.bufRate;
+          src.loopEnd = le / sb.bufRate;
+        }
+
+        // --- Filter (Tiefpass) ---
+        let head = src;
+        if (region.fc < 13000) {
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = Math.min(20000, Math.max(20, 8.176 * Math.pow(2, region.fc / 1200)));
+          filter.Q.value = Math.min(30, region.q / 10);
+          src.connect(filter);
+          head = filter;
+          nodes.push(filter);
+        }
+
+        // --- Lautstärke-Hüllkurve (DAHDSR) ---
+        const tc = (v, min, max) => Math.min(max, Math.max(min, Math.pow(2, v / 1200)));
+        const delay = tc(region.delay, 0, 10);
+        const attack = tc(region.attack, 0.003, 20);
+        const hold = tc(region.hold + region.keyHold * (60 - note), 0, 20);
+        const decay = tc(region.decay + region.keyDecay * (60 - note), 0.01, 60);
+        const release = tc(region.release, 0.03, 12);
+        const sustainCB = Math.min(1440, Math.max(0, region.sustain));
+
+        const velAmp = Math.pow(velocity / 127, 2);
+        const attAmp = Math.pow(10, -Math.max(0, region.attenuation) / 200);
+        const peak = Math.max(1e-5, velAmp * attAmp);
+
+        const env = ctx.createGain();
+        const g = env.gain;
+        const tA = now + delay;
+        const tH = tA + attack + hold;
+        g.setValueAtTime(0, now);
+        g.setValueAtTime(0, tA);
+        g.linearRampToValueAtTime(peak, tA + attack);
+        g.setValueAtTime(peak, tH);
+        if (sustainCB > 0) {
+          const decayTime = Math.max(0.005, decay * Math.min(1, sustainCB / 1000));
+          g.exponentialRampToValueAtTime(Math.max(peak * Math.pow(10, -sustainCB / 200), 1e-5), tH + decayTime);
+        }
+        head.connect(env);
+        nodes.push(env);
+
+        // --- Panorama ---
+        let tail = env;
+        if (region.pan !== 0 && ctx.createStereoPanner) {
+          const panner = ctx.createStereoPanner();
+          panner.pan.value = Math.max(-1, Math.min(1, region.pan / 500));
+          env.connect(panner);
+          tail = panner;
+          nodes.push(panner);
+        }
+        tail.connect(this.ensureBus());
+
+        const startFrame = Math.max(0, Math.min(frames - 1, region.startOff));
+        src.start(now, startFrame / sb.bufRate);
+
+        const voice = {
+          key, ch, src, env, nodes, release,
+          exclusive: region.exclusive,
+          loopUntilRelease: loopMode === 3,
+          released: false
+        };
+        this.allVoices.add(voice);
+
+        src.onended = () => {
+          nodes.forEach((n) => { try { n.disconnect(); } catch (e) {} });
+          this.allVoices.delete(voice);
+          const arr = this.groups.get(key);
+          if (arr) {
+            const i = arr.indexOf(voice);
+            if (i >= 0) {
+              arr.splice(i, 1);
+              if (!arr.length) this.groups.delete(key);
+            }
+          }
+        };
+        return voice;
+      }
+
+      releaseVoice(v, fast = false) {
+        if (v.released) return;
+        v.released = true;
+        const ctx = this.synth.ctx;
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const g = v.env.gain;
+        try {
+          if (typeof g.cancelAndHoldAtTime === 'function') {
+            g.cancelAndHoldAtTime(now);
+          } else {
+            const cur = g.value;
+            g.cancelScheduledValues(now);
+            g.setValueAtTime(cur, now);
+          }
+          const rel = fast ? 0.03 : v.release;
+          g.setTargetAtTime(0, now, Math.max(0.004, rel / 11.5)); // ≈ −100 dB nach „rel“ Sekunden
+          if (v.loopUntilRelease) v.src.loop = false;
+          v.src.stop(now + rel + 0.08);
+        } catch (e) {
+          // Quelle bereits beendet
+        }
+      }
+
+      releaseGroup(key, fast = false) {
+        const arr = this.groups.get(key);
+        if (!arr) return;
+        arr.forEach((v) => this.releaseVoice(v, fast));
+        this.groups.delete(key);
+      }
+
+      noteOff(note, ch) {
+        const key = ch * 128 + note;
+        if (!this.groups.has(key)) return;
+        if (state.sustainPedal) {
+          this.sustained.add(key);
+          return;
+        }
+        this.releaseGroup(key);
+      }
+
+      releaseSustain() {
+        for (const key of this.sustained) this.releaseGroup(key);
+        this.sustained.clear();
+      }
+
+      allNotesOff() {
+        this.sustained.clear();
+        for (const v of this.allVoices) this.releaseVoice(v, true);
+        this.groups.clear();
+      }
+
+      updatePitchBend() {
+        const ctx = this.synth.ctx;
+        if (!ctx) return;
+        const cents = this.bendCents();
+        for (const v of this.allVoices) {
+          try { v.src.detune.setTargetAtTime(cents, ctx.currentTime, 0.01); } catch (e) {}
+        }
+      }
+
+      enforcePolyphony() {
+        let over = this.allVoices.size - this.maxVoices;
+        if (over <= 0) return;
+        for (const v of this.allVoices) {
+          if (over <= 0) break;
+          if (!v.released) {
+            this.releaseVoice(v, true);
+            over--;
+          }
+        }
+      }
+    }
+
+    // --- 3. Integrierter Web-Audio-Backup-Synthesizer ---
+    class BackupWebAudioSynth {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.activeVoices = new Map();
+        this.sustainedNotes = new Set();
+        this.volume = 0.75;
+        this.sampler = new SoundFontSampler(this);
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.volume * 0.45;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(normVolume) {
+        this.volume = normVolume;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(normVolume * 0.45, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      useSoundFont() {
+        return els.synthPresetSelect.value === 'soundfont' && !!getActiveSoundFont();
+      }
+
+      applyPitchBend() {
+        this.sampler.updatePitchBend();
+      }
+
+      noteOn(note, velocity = 100, channel = 0) {
+        if (!els.internalSynthToggle.checked || velocity === 0) {
+          if (velocity === 0) this.noteOff(note, channel);
+          return;
+        }
+        this.ensureContext();
+
+        if (this.useSoundFont()) {
+          this.sampler.noteOn(note, velocity, channel);
+          return;
+        }
+        this.stopVoiceImmediate(note);
+
+        const now = this.ctx.currentTime;
+        const preset = els.synthPresetSelect.value;
+        const freq = midiNoteToFreq(note, state.pitchBendValue);
+        const velGain = Math.max(0.05, (velocity / 127));
+
+        const voiceGain = this.ctx.createGain();
+        voiceGain.connect(this.masterGain);
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const osc2Gain = this.ctx.createGain();
+
+        if (preset === 'handpan') {
+          // Handpan-Klang: Grundton (Sinus) + Oktave & Quinte mit perkussivem Anschlag
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, now);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, now);
+          osc2Gain.gain.setValueAtTime(0.28 * velGain, now);
+          osc2Gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.75 * velGain, now + 0.012);
+          voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
+        } else if (preset === 'marimba') {
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, now);
+
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 4, now);
+          osc2Gain.gain.setValueAtTime(0.22 * velGain, now);
+          osc2Gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.12);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.8 * velGain, now + 0.006);
+          voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.95);
+        } else if (preset === 'warmpad') {
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(freq, now);
+
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 1.004, now);
+          osc2Gain.gain.setValueAtTime(0.45 * velGain, now);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(950, now);
+          osc1.connect(filter);
+          osc2.connect(osc2Gain);
+          osc2Gain.connect(filter);
+          filter.connect(voiceGain);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.42 * velGain, now + 0.22);
+
+          osc1.start(now);
+          osc2.start(now);
+          this.activeVoices.set(note, { osc1, osc2, voiceGain, isPad: true });
+          return;
+        } else {
+          // E-Piano Bell
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 3, now);
+          osc2Gain.gain.setValueAtTime(0.18 * velGain, now);
+          osc2Gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+          voiceGain.gain.setValueAtTime(0.001, now);
+          voiceGain.gain.linearRampToValueAtTime(0.65 * velGain, now + 0.01);
+          voiceGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.8);
+        }
+
+        osc1.connect(voiceGain);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(voiceGain);
+
+        osc1.start(now);
+        osc2.start(now);
+
+        this.activeVoices.set(note, { osc1, osc2, voiceGain, isPad: false });
+      }
+
+      noteOff(note, channel = 0) {
+        if (this.useSoundFont()) {
+          this.sampler.noteOff(note, channel);
+          return;
+        }
+        if (state.sustainPedal) {
+          this.sustainedNotes.add(note);
+          return;
+        }
+        this.releaseVoice(note);
+      }
+
+      releaseSustain() {
+        this.sampler.releaseSustain();
+        for (const note of this.sustainedNotes) {
+          this.releaseVoice(note);
+        }
+        this.sustainedNotes.clear();
+      }
+
+      releaseVoice(note) {
+        const voice = this.activeVoices.get(note);
+        if (!voice || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const releaseTime = voice.isPad ? 0.45 : 0.22;
+        try {
+          voice.voiceGain.gain.cancelScheduledValues(now);
+          voice.voiceGain.gain.setValueAtTime(Math.max(0.001, voice.voiceGain.gain.value), now);
+          voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + releaseTime);
+          voice.osc1.stop(now + releaseTime + 0.03);
+          voice.osc2.stop(now + releaseTime + 0.03);
+        } catch (e) {
+          // Ignorieren, falls Oszillator bereits beendet
+        }
+        this.activeVoices.delete(note);
+      }
+
+      stopVoiceImmediate(note) {
+        const voice = this.activeVoices.get(note);
+        if (!voice) return;
+        try {
+          voice.osc1.stop();
+          voice.osc2.stop();
+        } catch (e) {}
+        this.activeVoices.delete(note);
+      }
+
+      allNotesOff() {
+        this.sampler.allNotesOff();
+        this.sustainedNotes.clear();
+        for (const note of Array.from(this.activeVoices.keys())) {
+          this.stopVoiceImmediate(note);
+        }
+      }
+    }
+
+    const backupSynth = new BackupWebAudioSynth();
+
+    // --- 4. Echtzeit-MIDI-Byte-Stream-Parser ---
+    class SerialMidiParser {
+      constructor(onMidiMessage, onDebugText) {
+        this.onMidiMessage = onMidiMessage;
+        this.onDebugText = onDebugText;
+        this.runningStatus = 0;
+        this.dataBuffer = [];
+        this.expectedLength = 0;
+        this.inSysEx = false;
+        this.textBuffer = [];
+      }
+
+      getExpectedDataBytes(statusByte) {
+        if (statusByte >= 0x80 && statusByte <= 0xEF) {
+          const type = statusByte & 0xF0;
+          if (type === 0xC0 || type === 0xD0) return 1; // Program Change, Channel Pressure
+          return 2; // Note Off, Note On, Poly Aftertouch, CC, Pitch Bend
+        }
+        if (statusByte === 0xF1 || statusByte === 0xF3) return 1; // MTC Quarter Frame, Song Select
+        if (statusByte === 0xF2) return 2; // Song Position Pointer
+        return 0;
+      }
+
+      flushTextBuffer() {
+        if (this.textBuffer.length === 0) return;
+        const text = new TextDecoder('utf-8', { fatal: false })
+          .decode(new Uint8Array(this.textBuffer))
+          .trim();
+        this.textBuffer = [];
+        if (text.length > 0) {
+          this.onDebugText(text);
+        }
+      }
+
+      feed(uint8Array) {
+        const smartFilter = els.parserModeSelect.value === 'smart-filter';
+
+        for (let i = 0; i < uint8Array.length; i++) {
+          const byte = uint8Array[i];
+
+          // 1. System Realtime Nachrichten (0xF8 - 0xFF) können jederzeit auftreten
+          if (byte >= 0xF8) {
+            if (byte !== 0xFE) { // Active Sensing optional durchreichen
+              this.onMidiMessage(new Uint8Array([byte]));
+            }
+            continue;
+          }
+
+          // 2. Status-Byte (Bit 7 == 1 -> >= 0x80)
+          if (byte & 0x80) {
+            this.flushTextBuffer();
+
+            if (byte === 0xF0) {
+              this.inSysEx = true;
+              this.dataBuffer = [0xF0];
+              continue;
+            }
+            if (byte === 0xF7) {
+              if (this.inSysEx) {
+                this.dataBuffer.push(0xF7);
+                this.onMidiMessage(new Uint8Array(this.dataBuffer));
+                this.dataBuffer = [];
+                this.inSysEx = false;
+              }
+              continue;
+            }
+
+            this.inSysEx = false;
+            const len = this.getExpectedDataBytes(byte);
+            if (len === 0) {
+              // 1-Byte System Common (z.B. Tune Request 0xF6)
+              this.onMidiMessage(new Uint8Array([byte]));
+              this.runningStatus = 0;
+              this.dataBuffer = [];
+              this.expectedLength = 0;
+            } else {
+              // Kanalnachricht (0x80 - 0xEF) -> Running Status merken
+              if (byte < 0xF0) {
+                this.runningStatus = byte;
+              } else {
+                this.runningStatus = 0;
+              }
+              this.dataBuffer = [byte];
+              this.expectedLength = len + 1;
+            }
+            continue;
+          }
+
+          // 3. Daten-Byte (0x00 - 0x7F)
+          if (this.inSysEx) {
+            this.dataBuffer.push(byte);
+            continue;
+          }
+
+          // Laufende MIDI-Nachricht vervollständigen
+          if (this.expectedLength > 0 && this.dataBuffer.length > 0) {
+            this.dataBuffer.push(byte);
+            if (this.dataBuffer.length === this.expectedLength) {
+              this.onMidiMessage(new Uint8Array(this.dataBuffer));
+              this.dataBuffer = [];
+              this.expectedLength = 0;
+            }
+            continue;
+          }
+
+          // Running Status prüfen (falls kein aktiver Status, aber gültiger Running Status existiert)
+          if (this.runningStatus >= 0x80 && this.runningStatus <= 0xEF) {
+            // Im Smart-Filter-Modus prüfen, ob ein Zeilenumbruch (\n / \r) oder lesbarer Text vom ESP32 kommt
+            if (smartFilter && (byte === 0x0A || byte === 0x0D)) {
+              this.runningStatus = 0;
+              this.flushTextBuffer();
+              continue;
+            }
+            const len = this.getExpectedDataBytes(this.runningStatus);
+            this.dataBuffer = [this.runningStatus, byte];
+            this.expectedLength = len + 1;
+            if (this.dataBuffer.length === this.expectedLength) {
+              this.onMidiMessage(new Uint8Array(this.dataBuffer));
+              this.dataBuffer = [];
+              this.expectedLength = 0;
+            }
+            continue;
+          }
+
+          // 4. Falls kein MIDI-Status aktiv ist: Im Smart-Filter als ESP32 Serial.println() Text sammeln
+          if (smartFilter) {
+            if (byte === 0x0A || byte === 0x0D) {
+              this.flushTextBuffer();
+            } else if (byte >= 0x20 && byte <= 0x7E) {
+              this.textBuffer.push(byte);
+              if (this.textBuffer.length > 240) {
+                this.flushTextBuffer();
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // --- 5. MIDI-Nachrichten-Verarbeitung & Routing ---
+    function describeMidiMessage(bytes) {
+      const status = bytes[0];
+      if (status >= 0xF8) {
+        const names = { 0xF8: 'MIDI Clock', 0xFA: 'Start', 0xFB: 'Continue', 0xFC: 'Stop', 0xFF: 'System Reset' };
+        return names[status] || `Realtime 0x${status.toString(16).toUpperCase()}`;
+      }
+      if (status === 0xF0) return `SysEx (${bytes.length} Bytes)`;
+
+      const cmd = status & 0xF0;
+      const ch = (status & 0x0F) + 1;
+      const d1 = bytes[1] ?? 0;
+      const d2 = bytes[2] ?? 0;
+
+      switch (cmd) {
+        case 0x80:
+          return `Note Off Ch.${ch} ${midiNoteToName(d1)} (${d1}) Vel ${d2}`;
+        case 0x90:
+          return d2 === 0
+            ? `Note Off (Vel 0) Ch.${ch} ${midiNoteToName(d1)} (${d1})`
+            : `Note On Ch.${ch} ${midiNoteToName(d1)} (${d1}) Vel ${d2}`;
+        case 0xA0:
+          return `Poly Aftertouch Ch.${ch} ${midiNoteToName(d1)} Val ${d2}`;
+        case 0xB0:
+          return `CC #${d1} Ch.${ch} Val ${d2}`;
+        case 0xC0:
+          return `Program Change Ch.${ch} Prog ${d1 + 1} (${d1})`;
+        case 0xD0:
+          return `Channel Pressure Ch.${ch} Val ${d1}`;
+        case 0xE0: {
+          const val = ((d2 << 7) | d1) - 8192;
+          return `Pitch Bend Ch.${ch} ${val >= 0 ? '+' : ''}${val}`;
+        }
+        default:
+          return `MIDI ${bytesToHex(bytes)}`;
+      }
+    }
+
+    function applyChannelOverride(bytes) {
+      const override = els.channelForceSelect.value;
+      if (override === 'orig') return bytes;
+      const status = bytes[0];
+      if (status >= 0x80 && status <= 0xEF) {
+        const targetCh = (parseInt(override, 10) - 1) & 0x0F;
+        const copy = new Uint8Array(bytes);
+        copy[0] = (status & 0xF0) | targetCh;
+        return copy;
+      }
+      return bytes;
+    }
+
+    function routeOutgoingMidi(rawBytes, sourceLabel = 'Serial→MIDI') {
+      const bytes = applyChannelOverride(rawBytes);
+      const status = bytes[0];
+      const cmd = status & 0xF0;
+      const d1 = bytes[1] ?? 0;
+      const d2 = bytes[2] ?? 0;
+
+      // UI & Visualizer aktualisieren
+      if (cmd === 0x90 && d2 > 0) {
+        highlightNote(d1, true);
+        els.lastNoteBadge.textContent = `${midiNoteToName(d1)} (${d1})`;
+        els.lastVelBadge.textContent = String(d2);
+        backupSynth.noteOn(d1, d2, status & 0x0F);
+      } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+        highlightNote(d1, false);
+        backupSynth.noteOff(d1, status & 0x0F);
+      } else if (cmd === 0xB0) {
+        els.lastCcBadge.textContent = `CC ${d1} = ${d2}`;
+        if (d1 === 64) {
+          state.sustainPedal = d2 >= 64;
+          els.sustainStatusText.textContent = state.sustainPedal ? `AN (${d2})` : `AUS (${d2})`;
+          if (!state.sustainPedal) backupSynth.releaseSustain();
+        } else if (d1 === 120 || d1 === 123) {
+          clearAllVisualNotes();
+          backupSynth.allNotesOff();
+        } else if (d1 === 0) {
+          state.channelBank[status & 0x0F] = d2; // Bank Select (MSB)
+        }
+      } else if (cmd === 0xE0) {
+        const bend = ((d2 << 7) | d1) - 8192;
+        state.pitchBendValue = bend;
+        els.pitchBendText.textContent = `${bend >= 0 ? '+' : ''}${bend}`;
+        backupSynth.applyPitchBend();
+      } else if (cmd === 0xC0) {
+        soundFontProgramChange(status & 0x0F, d1);
+      }
+
+      // An Web MIDI Output (Qsynth / ALSA) senden
+      if (state.midiAccess && state.selectedMidiOutId) {
+        const outPort = state.midiAccess.outputs.get(state.selectedMidiOutId);
+        if (outPort) {
+          try {
+            outPort.send(bytes);
+            pulseLed(els.ledMidiOut, 'active-midi-out');
+          } catch (err) {
+            addLogEntry('error', `MIDI-Out Fehler: ${err.message}`);
+          }
+        }
+      } else if (els.internalSynthToggle.checked && (cmd === 0x90 || cmd === 0x80)) {
+        pulseLed(els.ledMidiOut, 'active-midi-out');
+      }
+
+      // Optional auch an Serial TX senden, falls aus UI/MIDI-In getriggert
+      if (sourceLabel === 'UI/MIDI-In' && els.bidirectionalToggle.checked) {
+        sendBytesToSerial(bytes);
+      }
+
+      addLogEntry('midi', `[${sourceLabel}] ${describeMidiMessage(bytes)}  |  HEX: ${bytesToHex(bytes)}`);
+    }
+
+    const serialParser = new SerialMidiParser(
+      (midiBytes) => {
+        state.rxMidiMessages++;
+        els.rxMsgCount.textContent = String(state.rxMidiMessages);
+        routeOutgoingMidi(midiBytes, 'Serial→MIDI');
+      },
+      (textLine) => {
+        state.textLines++;
+        els.textLineCount.textContent = String(state.textLines);
+        addLogEntry('serial-text', `[ESP32 Text] ${textLine}`);
+      }
+    );
+
+    // --- 6. Web Serial API Handler ---
+    async function connectSerial() {
+      if (!('serial' in navigator)) {
+        showToast('Web Serial API wird in diesem Browser nicht unterstützt (bitte Chrome/Chromium nutzen).', 'error');
+        return;
+      }
+
+      try {
+        const port = await navigator.serial.requestPort();
+        const baudRate = parseInt(els.baudRateSelect.value, 10) || 115200;
+
+        await port.open({
+          baudRate,
+          dataBits: 8,
+          stopBits: 1,
+          parity: 'none',
+          flowControl: 'none'
+        });
+
+        state.serialPort = port;
+        state.serialConnected = true;
+        state.keepReading = true;
+        state.serialWriter = port.writable ? port.writable.getWriter() : null;
+
+        updateSerialUi(true, baudRate);
+        showToast(`USB Serial verbunden (${baudRate} Baud)`, 'success');
+        addLogEntry('midi', `[System] USB Serial geöffnet mit ${baudRate} Baud.`);
+
+        readSerialLoop();
+      } catch (err) {
+        if (err.name !== 'NotFoundError') {
+          showToast(`Serial-Verbindung fehlgeschlagen: ${err.message}`, 'error');
+          addLogEntry('error', `[Serial Fehler] ${err.message}`);
+        }
+      }
+    }
+
+    async function readSerialLoop() {
+      while (state.serialPort && state.serialPort.readable && state.keepReading) {
+        try {
+          state.serialReader = state.serialPort.readable.getReader();
+          while (true) {
+            const { value, done } = await state.serialReader.read();
+            if (done) break;
+            if (value && value.length > 0) {
+              state.rxBytes += value.length;
+              els.rxByteCount.textContent = String(state.rxBytes);
+              pulseLed(els.ledSerialRx, 'active-rx');
+              serialParser.feed(value);
+            }
+          }
+        } catch (err) {
+          if (state.keepReading) {
+            addLogEntry('error', `[Serial Lesefehler] ${err.message}`);
+            showToast('USB-Serial-Verbindung unterbrochen.', 'warn');
+          }
+        } finally {
+          if (state.serialReader) {
+            try {
+              state.serialReader.releaseLock();
+            } catch (e) {}
+            state.serialReader = null;
+          }
+        }
+      }
+      await disconnectSerial(true);
+    }
+
+    async function disconnectSerial(silent = false) {
+      state.keepReading = false;
+
+      if (state.serialReader) {
+        try {
+          await state.serialReader.cancel();
+        } catch (e) {}
+      }
+
+      if (state.serialWriter) {
+        try {
+          state.serialWriter.releaseLock();
+        } catch (e) {}
+        state.serialWriter = null;
+      }
+
+      if (state.serialPort) {
+        try {
+          await state.serialPort.close();
+        } catch (e) {}
+        state.serialPort = null;
+      }
+
+      if (state.serialConnected) {
+        state.serialConnected = false;
+        updateSerialUi(false);
+        if (!silent) {
+          showToast('USB Serial getrennt.', 'info');
+          addLogEntry('midi', '[System] USB Serial getrennt.');
+        }
+      }
+    }
+
+    async function sendBytesToSerial(bytes) {
+      if (!state.serialConnected || !state.serialWriter) return;
+      try {
+        await state.serialWriter.write(bytes);
+        pulseLed(els.ledSerialTx, 'active-tx');
+      } catch (err) {
+        addLogEntry('error', `[Serial TX Fehler] ${err.message}`);
+      }
+    }
+
+    function updateSerialUi(connected, baudRate = '') {
+      els.connectSerialBtn.disabled = connected;
+      els.disconnectSerialBtn.disabled = !connected;
+      els.baudRateSelect.disabled = connected;
+
+      if (connected) {
+        els.serialStatusDot.style.backgroundColor = 'var(--accent)';
+        els.serialStatusBadge.textContent = `Verbunden (${baudRate})`;
+        els.serialStatusBadge.style.color = 'var(--accent)';
+      } else {
+        els.serialStatusDot.style.backgroundColor = 'var(--danger)';
+        els.serialStatusBadge.textContent = 'Getrennt';
+        els.serialStatusBadge.style.color = 'var(--text-muted)';
+      }
+    }
+
+    // --- 7. Web MIDI API Handler ---
+    async function initWebMidi() {
+      if (!('requestMIDIAccess' in navigator)) {
+        showToast('Web MIDI API wird von diesem Browser nicht unterstützt.', 'error');
+        return;
+      }
+
+      try {
+        state.midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+        state.midiAccess.onstatechange = () => populateMidiDevices();
+        populateMidiDevices();
+        els.midiStatusDot.style.backgroundColor = 'var(--accent)';
+      } catch (err) {
+        els.midiStatusDot.style.backgroundColor = 'var(--danger)';
+        showToast(`MIDI-Zugriff verweigert: ${err.message}`, 'error');
+      }
+    }
+
+    function populateMidiDevices() {
+      if (!state.midiAccess) return;
+
+      const prevOut = els.midiOutSelect.value;
+      const prevIn = els.midiInSelect.value;
+
+      els.midiOutSelect.innerHTML = '<option value="">-- MIDI-Output wählen --</option>';
+      els.midiInSelect.innerHTML = '<option value="">-- Kein MIDI-Input --</option>';
+
+      let autoSelectedOut = '';
+
+      for (const output of state.midiAccess.outputs.values()) {
+        const opt = document.createElement('option');
+        opt.value = output.id;
+        opt.textContent = `${output.name} (${output.manufacturer || 'ALSA/MIDI'})`;
+        els.midiOutSelect.appendChild(opt);
+
+        // Automatisch Qsynth / FluidSynth / VirMIDI bevorzugen, falls vorhanden
+        const lower = output.name.toLowerCase();
+        if (!autoSelectedOut && (lower.includes('qsynth') || lower.includes('fluid') || lower.includes('virmidi') || lower.includes('synth'))) {
+          autoSelectedOut = output.id;
+        }
+      }
+
+      for (const input of state.midiAccess.inputs.values()) {
+        const opt = document.createElement('option');
+        opt.value = input.id;
+        opt.textContent = `${input.name} (${input.manufacturer || 'ALSA/MIDI'})`;
+        els.midiInSelect.appendChild(opt);
+      }
+
+      if (prevOut && state.midiAccess.outputs.has(prevOut)) {
+        els.midiOutSelect.value = prevOut;
+      } else if (autoSelectedOut) {
+        els.midiOutSelect.value = autoSelectedOut;
+      }
+      state.selectedMidiOutId = els.midiOutSelect.value;
+
+      if (prevIn && state.midiAccess.inputs.has(prevIn)) {
+        els.midiInSelect.value = prevIn;
+      }
+      bindMidiInputListener(els.midiInSelect.value);
+    }
+
+    function bindMidiInputListener(inputId) {
+      if (!state.midiAccess) return;
+      for (const input of state.midiAccess.inputs.values()) {
+        input.onmidimessage = null;
+      }
+      state.selectedMidiInId = inputId;
+      if (!inputId) return;
+
+      const selectedInput = state.midiAccess.inputs.get(inputId);
+      if (selectedInput) {
+        selectedInput.onmidimessage = (event) => {
+          pulseLed(els.ledMidiIn, 'active-midi-in');
+          const bytes = new Uint8Array(event.data);
+          addLogEntry('tx', `[MIDI-In → Serial] ${describeMidiMessage(bytes)}  |  HEX: ${bytesToHex(bytes)}`);
+          if (els.bidirectionalToggle.checked) {
+            sendBytesToSerial(bytes);
+          }
+          // Optional auch lokal mitspielen
+          const cmd = bytes[0] & 0xF0;
+          const ch = bytes[0] & 0x0F;
+          if (cmd === 0x90 && bytes[2] > 0) {
+            highlightNote(bytes[1], true);
+            backupSynth.noteOn(bytes[1], bytes[2], ch);
+          } else if (cmd === 0x80 || (cmd === 0x90 && bytes[2] === 0)) {
+            highlightNote(bytes[1], false);
+            backupSynth.noteOff(bytes[1], ch);
+          } else if (cmd === 0xC0) {
+            soundFontProgramChange(ch, bytes[1]);
+          } else if (cmd === 0xB0 && bytes[1] === 0) {
+            state.channelBank[ch] = bytes[2];
+          }
+        };
+      }
+    }
+
+    function sendMidiPanic() {
+      clearAllVisualNotes();
+      backupSynth.allNotesOff();
+      state.sustainPedal = false;
+      els.sustainStatusText.textContent = 'AUS (0)';
+
+      for (let ch = 0; ch < 16; ch++) {
+        const cc123 = new Uint8Array([0xB0 | ch, 123, 0]); // All Notes Off
+        const cc120 = new Uint8Array([0xB0 | ch, 120, 0]); // All Sound Off
+        const cc64 = new Uint8Array([0xB0 | ch, 64, 0]);   // Sustain Off
+        if (state.midiAccess && state.selectedMidiOutId) {
+          const out = state.midiAccess.outputs.get(state.selectedMidiOutId);
+          if (out) {
+            out.send(cc123);
+            out.send(cc120);
+            out.send(cc64);
+          }
+        }
+        if (state.serialConnected && els.bidirectionalToggle.checked) {
+          sendBytesToSerial(cc123);
+        }
+      }
+      pulseLed(els.ledMidiOut, 'active-midi-out');
+      addLogEntry('midi', '[PANIC] All Notes Off (CC 123) & All Sound Off (CC 120) auf allen 16 Kanälen gesendet.');
+      showToast('Panic ausgeführt: Alle Noten gestoppt.', 'warn');
+    }
+
+    // --- 8. Visualizer: Handpan-Zonen & Klaviatur ---
+    function renderHandpanPads() {
+      const scale = SCALES[state.currentScale] || SCALES.amoll;
+      els.handpanPadsGrid.innerHTML = '';
+
+      scale.notes.forEach((midiNote, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.note = String(midiNote);
+        btn.className = 'handpan-pad studio-subcard rounded-xl p-2.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer select-none';
+        btn.innerHTML = `
+          <span class="text-[10px] font-mono-code opacity-70">Zone ${index}</span>
+          <span class="text-sm font-bold">${midiNoteToName(midiNote)}</span>
+          <span class="text-[10px] font-mono-code opacity-65">MIDI ${midiNote}</span>
+        `;
+
+        const triggerOn = (e) => {
+          e.preventDefault();
+          routeOutgoingMidi(new Uint8Array([0x90, midiNote, 112]), 'UI/MIDI-In');
+        };
+        const triggerOff = (e) => {
+          e.preventDefault();
+          routeOutgoingMidi(new Uint8Array([0x80, midiNote, 0]), 'UI/MIDI-In');
+        };
+
+        btn.addEventListener('mousedown', triggerOn);
+        btn.addEventListener('mouseup', triggerOff);
+        btn.addEventListener('mouseleave', () => {
+          if (state.activeNotes.has(midiNote)) triggerOff(new Event('mouseup'));
+        });
+        btn.addEventListener('touchstart', triggerOn, { passive: false });
+        btn.addEventListener('touchend', triggerOff, { passive: false });
+
+        els.handpanPadsGrid.appendChild(btn);
+      });
+    }
+
+    function renderPianoKeyboard() {
+      // 2 Oktaven: C3 (48) bis B4 (71)
+      const startNote = 48;
+      const endNote = 71;
+      const whiteNotes = [];
+      for (let n = startNote; n <= endNote; n++) {
+        if (![1, 3, 6, 8, 10].includes(n % 12)) whiteNotes.push(n);
+      }
+
+      els.pianoKeyboard.innerHTML = '';
+      const whiteWidthPercent = 100 / whiteNotes.length;
+
+      // Weiße Tasten
+      whiteNotes.forEach((note) => {
+        const key = document.createElement('div');
+        key.dataset.note = String(note);
+        key.style.width = `${whiteWidthPercent}%`;
+        key.className = 'piano-key-white h-full flex flex-col justify-end items-center pb-2 text-[10px] font-mono-code cursor-pointer';
+        key.textContent = midiNoteToName(note);
+
+        const on = (e) => {
+          e.preventDefault();
+          routeOutgoingMidi(new Uint8Array([0x90, note, 105]), 'UI/MIDI-In');
+        };
+        const off = (e) => {
+          e.preventDefault();
+          routeOutgoingMidi(new Uint8Array([0x80, note, 0]), 'UI/MIDI-In');
+        };
+
+        key.addEventListener('mousedown', on);
+        key.addEventListener('mouseup', off);
+        key.addEventListener('mouseleave', () => {
+          if (state.activeNotes.has(note)) off(new Event('mouseup'));
+        });
+        key.addEventListener('touchstart', on, { passive: false });
+        key.addEventListener('touchend', off, { passive: false });
+
+        els.pianoKeyboard.appendChild(key);
+      });
+
+      // Schwarze Tasten
+      whiteNotes.forEach((note, idx) => {
+        const semitone = note % 12;
+        if ([0, 2, 5, 7, 9].includes(semitone) && note + 1 <= endNote) {
+          const sharpNote = note + 1;
+          const blackKey = document.createElement('div');
+          blackKey.dataset.note = String(sharpNote);
+          const blackWidth = whiteWidthPercent * 0.62;
+          const leftPos = (idx + 1) * whiteWidthPercent - blackWidth / 2;
+
+          blackKey.style.width = `${blackWidth}%`;
+          blackKey.style.left = `${leftPos}%`;
+          blackKey.className = 'piano-key-black absolute top-0 h-[60%] z-10 rounded-b-lg flex flex-col justify-end items-center pb-1.5 text-[9px] font-mono-code cursor-pointer';
+          blackKey.textContent = midiNoteToName(sharpNote);
+
+          const on = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            routeOutgoingMidi(new Uint8Array([0x90, sharpNote, 110]), 'UI/MIDI-In');
+          };
+          const off = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            routeOutgoingMidi(new Uint8Array([0x80, sharpNote, 0]), 'UI/MIDI-In');
+          };
+
+          blackKey.addEventListener('mousedown', on);
+          blackKey.addEventListener('mouseup', off);
+          blackKey.addEventListener('mouseleave', () => {
+            if (state.activeNotes.has(sharpNote)) off(new Event('mouseup'));
+          });
+          blackKey.addEventListener('touchstart', on, { passive: false });
+          blackKey.addEventListener('touchend', off, { passive: false });
+
+          els.pianoKeyboard.appendChild(blackKey);
+        }
+      });
+    }
+
+    function highlightNote(note, isActive) {
+      if (isActive) {
+        state.activeNotes.add(note);
+      } else {
+        state.activeNotes.delete(note);
+      }
+
+      document.querySelectorAll(`[data-note="${note}"]`).forEach((el) => {
+        if (isActive) el.classList.add('active');
+        else el.classList.remove('active');
+      });
+    }
+
+    function clearAllVisualNotes() {
+      state.activeNotes.clear();
+      document.querySelectorAll('[data-note].active').forEach((el) => el.classList.remove('active'));
+    }
+
+    // --- 9. Echtzeit-Monitor-Log ---
+    function addLogEntry(category, text) {
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+      const entry = { ts, category, text };
+
+      state.logEntries.push(entry);
+      if (state.logEntries.length > state.maxLogEntries) {
+        state.logEntries.shift();
+      }
+      els.logCounterBadge.textContent = `${state.logEntries.length} Einträge`;
+
+      if (state.logPaused) return;
+      const filter = els.logFilterSelect.value;
+      if (filter !== 'all' && filter !== category) return;
+
+      appendLogRow(entry);
+    }
+
+    function appendLogRow(entry) {
+      const row = document.createElement('div');
+      const colorMap = {
+        midi: 'text-emerald-300',
+        'serial-text': 'text-amber-300',
+        tx: 'text-sky-300',
+        error: 'text-red-400'
+      };
+      row.className = `flex gap-2 ${colorMap[entry.category] || ''}`;
+      row.innerHTML = `<span class="opacity-50 shrink-0">[${entry.ts}]</span><span class="break-all">${escapeHtml(entry.text)}</span>`;
+      els.monitorLogBox.appendChild(row);
+
+      while (els.monitorLogBox.children.length > state.maxLogEntries) {
+        els.monitorLogBox.removeChild(els.monitorLogBox.firstChild);
+      }
+      els.monitorLogBox.scrollTop = els.monitorLogBox.scrollHeight;
+    }
+
+    function rerenderFilteredLog() {
+      const filter = els.logFilterSelect.value;
+      els.monitorLogBox.innerHTML = '';
+      state.logEntries
+        .filter((e) => filter === 'all' || e.category === filter)
+        .forEach(appendLogRow);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // --- 9b. SoundFont-Verwaltung (Laden, Auswahl, Program Change) ---
+    let sfLoadChain = Promise.resolve();
+    let sfIdCounter = 0;
+
+    function getActiveSoundFont() {
+      const entry = state.soundFonts.find((s) => s.id === state.sfActiveId);
+      return entry ? entry.font : null;
+    }
+
+    function setSfProgress(visible, fraction = 0, text = '') {
+      els.sfProgressWrap.classList.toggle('hidden', !visible);
+      els.sfProgressBar.style.width = `${Math.round(fraction * 100)}%`;
+      if (text) els.sfInfoText.textContent = text;
+    }
+
+    function readFileWithProgress(file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onprogress = (e) => {
+          if (e.lengthComputable) onProgress(e.loaded / e.total);
+        };
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Datei konnte nicht gelesen werden.'));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function loadSoundFontFiles(files) {
+      files.forEach((file) => {
+        sfLoadChain = sfLoadChain.then(() => loadSoundFontFile(file));
+      });
+    }
+
+    async function loadSoundFontFile(file) {
+      if (!/\.sf[23]$/i.test(file.name)) {
+        showToast(`„${file.name}“ ist keine SoundFont-Datei (.sf2).`, 'warn');
+        return;
+      }
+      if (state.soundFonts.some((s) => s.fileName === file.name && s.size === file.size)) {
+        showToast(`„${file.name}“ ist bereits geladen.`, 'info');
+        return;
+      }
+
+      try {
+        setSfProgress(true, 0, `Lade ${file.name} …`);
+        const buffer = await readFileWithProgress(file, (p) => {
+          setSfProgress(true, p, `Lade ${file.name} … ${Math.round(p * 100)} %`);
+        });
+        setSfProgress(true, 1, `Analysiere ${file.name} …`);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+
+        const font = new SoundFontFile(buffer, file.name);
+        const id = `sf${++sfIdCounter}`;
+        state.soundFonts.push({ id, fileName: file.name, size: file.size, font });
+
+        state.sfActiveId = id;
+        state.sfSelectedPresetIdx = font.defaultPreset.idx;
+        state.sfChannelPreset.fill(null);
+        backupSynth.allNotesOff();
+        els.internalSynthToggle.checked = true;
+        refreshSoundFontUi();
+        els.synthPresetSelect.value = 'soundfont';
+
+        const mb = (file.size / 1048576).toFixed(1);
+        addLogEntry('midi', `[SoundFont] „${file.name}“ geladen: ${font.presets.length} Presets, ${font.samples.length} Samples, ${mb} MB.`);
+        showToast(`SoundFont geladen: ${font.name} (${font.presets.length} Presets)`, 'success');
+      } catch (err) {
+        addLogEntry('error', `[SoundFont] ${file.name}: ${err.message}`);
+        showToast(`SoundFont konnte nicht geladen werden: ${err.message}`, 'error');
+        refreshSoundFontUi();
+      } finally {
+        setSfProgress(false);
+        refreshSoundFontUi();
+      }
+    }
+
+    function refreshSoundFontUi() {
+      const has = state.soundFonts.length > 0;
+      els.sfControls.classList.toggle('hidden', !has);
+      els.sfStatusBadge.textContent = has ? `${state.soundFonts.length} geladen` : 'keine geladen';
+
+      els.sfFileSelect.innerHTML = '';
+      state.soundFonts.forEach((sf) => {
+        const opt = document.createElement('option');
+        opt.value = sf.id;
+        opt.textContent = sf.fileName;
+        els.sfFileSelect.appendChild(opt);
+      });
+      if (has) els.sfFileSelect.value = state.sfActiveId;
+
+      const font = getActiveSoundFont();
+      els.sfPresetSelect.innerHTML = '';
+      if (font) {
+        font.presets.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = String(p.idx);
+          opt.textContent = `${String(p.bank).padStart(3, '0')}:${String(p.preset).padStart(3, '0')}  ${p.name}`;
+          els.sfPresetSelect.appendChild(opt);
+        });
+        els.sfPresetSelect.value = String(state.sfSelectedPresetIdx);
+        const entry = state.soundFonts.find((s) => s.id === state.sfActiveId);
+        els.sfInfoText.textContent = `${font.presets.length} Presets · ${font.samples.length} Samples · ${(entry.size / 1048576).toFixed(1)} MB`;
+      } else if (els.sfProgressWrap.classList.contains('hidden')) {
+        els.sfInfoText.textContent = '';
+      }
+
+      // Eintrag „SoundFont“ im Klangcharakter-Menü ein-/ausblenden
+      let opt = els.synthPresetSelect.querySelector('option[value="soundfont"]');
+      if (has && !opt) {
+        opt = document.createElement('option');
+        opt.value = 'soundfont';
+        opt.textContent = '🎼 SoundFont (eigene Datei)';
+        els.synthPresetSelect.appendChild(opt);
+      } else if (!has && opt) {
+        opt.remove();
+        els.synthPresetSelect.value = 'handpan';
+      }
+    }
+
+    function setActiveSoundFont(id) {
+      state.sfActiveId = id;
+      const font = getActiveSoundFont();
+      state.sfSelectedPresetIdx = font ? font.defaultPreset.idx : 0;
+      state.sfChannelPreset.fill(null);
+      backupSynth.allNotesOff();
+      refreshSoundFontUi();
+    }
+
+    function removeActiveSoundFont() {
+      const i = state.soundFonts.findIndex((s) => s.id === state.sfActiveId);
+      if (i < 0) return;
+      const [removed] = state.soundFonts.splice(i, 1);
+      backupSynth.allNotesOff();
+      addLogEntry('midi', `[SoundFont] „${removed.fileName}“ entfernt.`);
+      showToast(`SoundFont „${removed.fileName}“ entfernt.`, 'info');
+      if (state.soundFonts.length) {
+        setActiveSoundFont(state.soundFonts[0].id);
+      } else {
+        state.sfActiveId = null;
+        state.sfChannelPreset.fill(null);
+        refreshSoundFontUi();
+      }
+    }
+
+    function soundFontProgramChange(ch, program) {
+      const font = getActiveSoundFont();
+      if (!font || !els.sfFollowProgram.checked) return;
+
+      const bank = state.channelBank[ch] || 0;
+      const preset = ch === 9
+        ? (font.findPreset(128, program) || font.drumPreset)
+        : (font.findPreset(bank, program) || font.findPreset(0, program));
+
+      if (!preset) {
+        addLogEntry('midi', `[SoundFont] Kein Preset für Bank ${bank} / Programm ${program} – Auswahl bleibt unverändert.`);
+        return;
+      }
+      state.sfChannelPreset[ch] = preset;
+      if (ch !== 9) {
+        state.sfSelectedPresetIdx = preset.idx;
+        els.sfPresetSelect.value = String(preset.idx);
+      }
+      addLogEntry('midi', `[SoundFont] Kanal ${ch + 1} → ${String(preset.bank).padStart(3, '0')}:${String(preset.preset).padStart(3, '0')} ${preset.name}`);
+    }
+
+    function previewSoundFontNote() {
+      if (els.synthPresetSelect.value !== 'soundfont') return;
+      backupSynth.noteOn(60, 100, 0);
+      setTimeout(() => backupSynth.noteOff(60, 0), 700);
+    }
+
+    els.sfDropZone.addEventListener('click', () => els.sfFileInput.click());
+    els.sfFileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      loadSoundFontFiles(files);
+    });
+    els.sfFileSelect.addEventListener('change', (e) => setActiveSoundFont(e.target.value));
+    els.sfPresetSelect.addEventListener('change', (e) => {
+      state.sfSelectedPresetIdx = parseInt(e.target.value, 10) || 0;
+      state.sfChannelPreset.fill(null);
+      backupSynth.allNotesOff();
+      previewSoundFontNote();
+    });
+    els.sfRemoveBtn.addEventListener('click', removeActiveSoundFont);
+    els.synthPresetSelect.addEventListener('change', () => {
+      backupSynth.allNotesOff();
+      previewSoundFontNote();
+    });
+
+    // Drag & Drop: .sf2-Dateien überall auf die Seite ziehen
+    const dragHasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    window.addEventListener('dragover', (e) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      els.sfDropZone.classList.add('sf-drag');
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget === null) els.sfDropZone.classList.remove('sf-drag');
+    });
+    window.addEventListener('drop', (e) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      els.sfDropZone.classList.remove('sf-drag');
+      const files = Array.from(e.dataTransfer.files).filter((f) => /\.sf[23]$/i.test(f.name));
+      if (files.length) loadSoundFontFiles(files);
+      else showToast('Bitte eine .sf2-Datei ablegen.', 'warn');
+    });
+
+    // --- 10. Event-Listener & Initialisierung ---
+    els.connectSerialBtn.addEventListener('click', connectSerial);
+    els.disconnectSerialBtn.addEventListener('click', () => disconnectSerial(false));
+    els.refreshMidiBtn.addEventListener('click', () => {
+      populateMidiDevices();
+      showToast('MIDI-Geräteliste aktualisiert.', 'info');
+    });
+
+    els.midiOutSelect.addEventListener('change', (e) => {
+      state.selectedMidiOutId = e.target.value;
+    });
+
+    els.midiInSelect.addEventListener('change', (e) => {
+      bindMidiInputListener(e.target.value);
+    });
+
+    els.programSendSelect.addEventListener('change', (e) => {
+      const prog = e.target.value;
+      if (prog === '') return;
+      const progNum = parseInt(prog, 10);
+      routeOutgoingMidi(new Uint8Array([0xC0, progNum]), 'UI/MIDI-In');
+      e.target.value = '';
+    });
+
+    els.testNoteBtn.addEventListener('click', () => {
+      // Spielt Handpan D3 (50) und C4 (60) kurz an
+      routeOutgoingMidi(new Uint8Array([0x90, 50, 118]), 'UI/MIDI-In');
+      setTimeout(() => {
+        routeOutgoingMidi(new Uint8Array([0x80, 50, 0]), 'UI/MIDI-In');
+        routeOutgoingMidi(new Uint8Array([0x90, 60, 110]), 'UI/MIDI-In');
+      }, 220);
+      setTimeout(() => {
+        routeOutgoingMidi(new Uint8Array([0x80, 60, 0]), 'UI/MIDI-In');
+      }, 520);
+    });
+
+    els.panicBtn.addEventListener('click', sendMidiPanic);
+
+    els.synthVolumeSlider.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      els.synthVolumeLabel.textContent = `${val}%`;
+      backupSynth.setVolume(val / 100);
+    });
+
+    els.internalSynthToggle.addEventListener('change', (e) => {
+      els.synthStatusDot.style.backgroundColor = e.target.checked ? 'var(--accent)' : 'var(--text-muted)';
+      if (!e.target.checked) backupSynth.allNotesOff();
+    });
+
+    els.scalePresetSelect.addEventListener('change', (e) => {
+      state.currentScale = e.target.value;
+      renderHandpanPads();
+    });
+
+    els.logFilterSelect.addEventListener('change', rerenderFilteredLog);
+
+    els.pauseLogBtn.addEventListener('click', () => {
+      state.logPaused = !state.logPaused;
+      els.pauseLogBtn.textContent = state.logPaused ? '▶ Fortsetzen' : '⏸ Pause';
+      if (!state.logPaused) rerenderFilteredLog();
+    });
+
+    els.clearLogBtn.addEventListener('click', () => {
+      state.logEntries = [];
+      els.monitorLogBox.innerHTML = '';
+      els.logCounterBadge.textContent = '0 Einträge';
+    });
+
+    els.exportLogBtn.addEventListener('click', () => {
+      const content = state.logEntries.map((e) => `[${e.ts}] (${e.category}) ${e.text}`).join('\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `midi-serial-bridge-log-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Monitor-Log als Datei gespeichert.', 'success');
+    });
+
+    els.themeSelect.addEventListener('change', (e) => {
+      document.documentElement.setAttribute('data-theme', e.target.value);
+    });
+
+    els.fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    els.toggleHelpBtn.addEventListener('click', () => {
+      const isHidden = els.linuxHelpContent.classList.toggle('hidden');
+      els.helpChevron.textContent = isHidden ? '▼' : '▲';
+    });
+
+    // Browser-API-Check beim Start
+    window.addEventListener('DOMContentLoaded', () => {
+      const hasSerial = 'serial' in navigator;
+      const hasMidi = 'requestMIDIAccess' in navigator;
+
+      if (!hasSerial || !hasMidi) {
+        const missing = [];
+        if (!hasSerial) missing.push('Web Serial API');
+        if (!hasMidi) missing.push('Web MIDI API');
+        els.apiWarningBanner.classList.remove('hidden');
+        els.apiWarningText.textContent = `Dein aktueller Browser unterstützt folgende Schnittstelle(n) nicht: ${missing.join(', ')}. Bitte öffne diese Datei unter Linux in Google Chrome, Chromium oder Brave.`;
+      }
+
+      renderHandpanPads();
+      renderPianoKeyboard();
+      initWebMidi();
+    });
+  </script>
+</body>
+</html>
