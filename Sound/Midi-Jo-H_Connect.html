@@ -292,7 +292,7 @@ async function link(){
   let lastErr;
   for (let attempt = 1; attempt <= 9; attempt++){        // Web Bluetooth bricht manchmal direkt nach dem Verbinden ab: bis zu 3 Versuche
     try {
-      stage = "Verbindung aufbauen (Versuch " + attempt + " von 3)"; setStatus("busy", stage);
+      stage = "Verbindung aufbauen (Versuch " + attempt + " von 9)"; setStatus("busy", stage);
       const server = await device.gatt.connect();
       await pause(1000);
       stage = "Dienst suchen";                 const svc = await server.getPrimaryService(SERVICE);
