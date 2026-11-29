@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midi-Jo-H – Bluetooth-MIDI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --abyss:#0f2238; --deep:#183757; --line:#2b4f75; --mist:#e9eff5; --muted:#9db3c9;
+  --brass:#dca94a; --signal:#ff6a57; --ok:#6fd1a4;
+  --serif:"Fraunces",Georgia,serif; --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--abyss);color:var(--mist);font-family:var(--sans);line-height:1.5}
+body{min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:min(1100px,100%);margin:0 auto;padding:20px 18px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(1.7rem,4vw,2.6rem);margin:0;letter-spacing:-.01em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.conn{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.95rem}
+.dot{width:10px;height:10px;border-radius:50%;background:#58708a}
+.status.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.status.busy .dot{background:var(--brass)}
+.status.err .dot{background:var(--signal)}
+button,select{font:inherit;color:inherit}
+.btn{background:var(--brass);color:#2a1d05;border:0;border-radius:10px;padding:11px 20px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--mist);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--muted)}
+.btn[hidden]{display:none}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+
+.stage{position:relative;margin-top:18px;border-radius:18px;background:linear-gradient(180deg,var(--deep),#10263e);border:1px solid var(--line);overflow:hidden}
+canvas{display:block;width:100%;height:clamp(260px,46vh,440px);touch-action:none;cursor:pointer}
+.now{position:absolute;left:22px;bottom:16px;pointer-events:none}
+.now .n{font-family:var(--serif);font-weight:700;font-size:clamp(3rem,9vw,5.5rem);line-height:1;color:var(--mist)}
+.now .d{color:var(--muted);font-size:.95rem;min-height:1.4em}
+.hint{position:absolute;right:18px;top:14px;color:var(--muted);font-size:.85rem;pointer-events:none}
+
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:rgba(24,55,87,.45)}
+.box h2{font-family:var(--serif);font-size:1.05rem;margin:0 0 10px;font-weight:500}
+label{display:block;color:var(--muted);font-size:.9rem;margin:8px 0 4px}
+select,input[type=range]{width:100%}
+select{background:var(--abyss);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+input[type=range]{accent-color:var(--brass)}
+.check{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--mist)}
+.check input{accent-color:var(--brass);width:18px;height:18px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:.95rem}
+.stats b{display:block;font-family:var(--serif);font-size:1.5rem;font-weight:500}
+.stats span{color:var(--muted);font-size:.85rem}
+.log{list-style:none;margin:0;padding:0;max-height:210px;overflow:auto;font-size:.9rem}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid rgba(43,79,117,.6)}
+.log li:last-child{border:0}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .on{color:var(--brass)}
+.msg{margin-top:16px;padding:12px 16px;border-radius:12px;border:1px solid var(--signal);color:#ffd3cd;background:rgba(255,106,87,.08)}
+.msg[hidden]{display:none}
+footer{margin-top:auto;padding:18px;color:var(--muted);font-size:.85rem;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Midi-Jo-H</h1>
+      <p class="sub">Harfe per Bluetooth verbinden und die Töne hier hören.</p>
+    </div>
+    <div class="conn">
+      <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Nicht verbunden</span></div>
+      <button class="btn" id="connectBtn">Mit Harfe verbinden</button>
+      <button class="btn ghost" id="reconnectBtn" hidden>Erneut verbinden</button>
+      <button class="btn ghost" id="disconnectBtn" hidden>Trennen</button>
+    </div>
+  </header>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <section class="stage" aria-label="Tonfeld">
+    <canvas id="cv" aria-label="Jeder Strahl steht für einen Ton. Tippen spielt einen Ton."></canvas>
+    <div class="now"><div class="n" id="nowNote">–</div><div class="d" id="nowInfo">Warte auf den ersten Ton</div></div>
+    <div class="hint">Tippe ins Feld, um den Klang zu testen</div>
+  </section>
+
+  <div class="panel">
+    <div class="box">
+      <h2>Klang</h2>
+      <label for="sound">Instrument</label>
+      <select id="sound">
+        <option value="harp">Harfe</option>
+        <option value="bell">Glocke</option>
+        <option value="marimba">Marimba</option>
+        <option value="organ">Orgel</option>
+      </select>
+      <label for="vol">Lautstärke</label>
+      <input type="range" id="vol" min="0" max="100" value="70">
+      <label class="check"><input type="checkbox" id="reverb" checked> Hall</label>
+      <button class="btn ghost" id="testBtn" style="margin-top:12px;width:100%">Testton spielen</button>
+    </div>
+    <div class="box">
+      <h2>Harfe</h2>
+      <div class="stats">
+        <div><b id="sNotes">0</b><span>Töne gespielt</span></div>
+        <div><b id="sVel">–</b><span>letzte Stärke</span></div>
+        <div><b id="sProg">–</b><span>Instrument-Nr.</span></div>
+        <div><b id="sBend">0</b><span>Tonhöhe (Cent)</span></div>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Verlauf</h2>
+      <ul class="log" id="log"><li><span>Noch keine Töne</span></li></ul>
+    </div>
+  </div>
+</div>
+<footer>Funktioniert in Chrome und Edge am PC und in Chrome auf Android. iPhone und Firefox unterstützen Web Bluetooth nicht.</footer>
+
+<script>
+"use strict";
+const SERVICE = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
+const CHAR    = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","H"];
+const LOW = 36, HIGH = 96;                       // Tonbereich des Feldes (C2 bis C7)
+const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+const $ = id => document.getElementById(id);
+
+/* ---------- Klang ---------- */
+let ac = null, master, dry, wet, reverbNode, comp;
+let sound = "harp", ccVol = 1, bend = 0, sustain = false;
+const voices = new Map();
+const SOUNDS = {
+  harp:    { p: [["triangle",1,1],["sine",2,.35],["sine",3,.12]], a:.004, d:2.6 },
+  bell:    { p: [["sine",1,1],["sine",2.76,.4],["sine",5.4,.2]],  a:.002, d:4.2 },
+  marimba: { p: [["sine",1,1],["sine",4,.3]],                     a:.002, d:.9  },
+  organ:   { p: [["sawtooth",1,.4]],                              a:.03,  d:0, lp:true }
+};
+
+function initAudio(){
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain();
+  comp = ac.createDynamicsCompressor();
+  dry = ac.createGain(); wet = ac.createGain();
+  reverbNode = ac.createConvolver();
+  const len = Math.floor(ac.sampleRate * 2.2), buf = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++){ const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.6); }
+  reverbNode.buffer = buf;
+  master.connect(dry); master.connect(reverbNode); reverbNode.connect(wet);
+  dry.connect(comp); wet.connect(comp); comp.connect(ac.destination);
+  setVolume(); setReverb();
+}
+function setVolume(){ if (ac) master.gain.value = ($("vol").value / 100) * ccVol * 0.9; }
+function setReverb(){ if (ac){ const on = $("reverb").checked; dry.gain.value = on ? .8 : 1; wet.gain.value = on ? .55 : 0; } }
+
+function startNote(n, vel){
+  if (!ac) return;
+  stopNote(n, true);
+  const t = ac.currentTime, f = 440 * Math.pow(2, (n - 69) / 12), S = SOUNDS[sound];
+  const amp = Math.pow(vel / 127, 1.3) * 0.45;
+  const g = ac.createGain(); g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(amp, t + S.a);
+  if (S.d > 0) g.gain.exponentialRampToValueAtTime(amp * 0.001, t + S.a + S.d * Math.pow(2, -(n - 60) / 36));
+  else g.gain.setTargetAtTime(amp * 0.7, t + S.a, 0.1);
+  let out = g;
+  if (S.lp){ const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200; g.connect(lp); out = lp; }
+  out.connect(master);
+  const oscs = S.p.map(([type, ratio, lvl]) => {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = type; o.frequency.value = f * ratio; o.detune.value = bend; og.gain.value = lvl;
+    o.connect(og); og.connect(g); o.start(t); return o;
+  });
+  voices.set(n, { g, oscs, held: true, pending: false });
+}
+function stopNote(n, fast){
+  const v = voices.get(n); if (!v) return;
+  if (!fast && sustain){ v.pending = true; v.held = false; return; }
+  const t = ac.currentTime, tc = fast ? 0.02 : 0.18;
+  v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, tc);
+  v.oscs.forEach(o => { try { o.stop(t + tc * 8 + 0.1); } catch(e){} });
+  voices.delete(n);
+}
+function stopAll(){ [...voices.keys()].forEach(n => stopNote(n, false)); }
+function setBend(c){ bend = c; voices.forEach(v => v.oscs.forEach(o => o.detune.value = bend)); $("sBend").textContent = Math.round(bend); }
+function setSustain(on){ sustain = on; if (!on) voices.forEach((v, n) => { if (v.pending) stopNote(n, false); }); }
+
+/* ---------- Anzeige ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+const energy = new Float32Array(HIGH - LOW + 1);
+let held = new Set(), W = 0, H = 0, raf = 0, lastT = 0, notes = 0;
+function resize(){
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; cx.setTransform(d,0,0,d,0,0); draw(0);
+}
+function idx(n){ return Math.min(HIGH, Math.max(LOW, n)) - LOW; }
+function draw(dt){
+  cx.clearRect(0, 0, W, H);
+  const cnt = energy.length, step = W / (cnt + 1);
+  let alive = false;
+  for (let i = 0; i < cnt; i++){
+    const n = LOW + i, x = step * (i + 1), isC = n % 12 === 0;
+    const heldNow = held.has(n);
+    let e = energy[i];
+    if (e > 0){ e = heldNow ? Math.max(e * Math.exp(-dt * 1.2), .4) : e * Math.exp(-dt * 3); if (e < .01) e = 0; energy[i] = e; if (e) alive = true; }
+    cx.lineWidth = isC ? 1.6 : 1;
+    cx.strokeStyle = isC ? "rgba(220,169,74,.7)" : "rgba(220,169,74,.32)";
+    cx.beginPath(); cx.moveTo(x, 8); cx.lineTo(x, H - 8); cx.stroke();
+    if (e > 0){
+      cx.save(); cx.shadowColor = "#ff6a57"; cx.shadowBlur = 22 * e;
+      cx.strokeStyle = "rgba(255,106,87," + (.35 + .65 * e) + ")"; cx.lineWidth = 2 + 3 * e;
+      cx.beginPath(); cx.moveTo(x, 8); cx.lineTo(x, H - 8); cx.stroke(); cx.restore();
+    }
+    if (isC){ cx.fillStyle = "rgba(157,179,201,.8)"; cx.font = "11px DM Sans, sans-serif"; cx.textAlign = "center"; cx.fillText(noteName(n), x, 20); }
+  }
+  return alive;
+}
+function loop(t){
+  const dt = Math.min(.1, (t - lastT) / 1000 || 0); lastT = t;
+  if (draw(dt)) raf = requestAnimationFrame(loop); else raf = 0;
+}
+function kick(){ if (!raf){ lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+
+function logLine(text, on){
+  const ul = $("log");
+  if (ul.children.length === 1 && !ul.firstChild.querySelector(".t")) ul.innerHTML = "";
+  const li = document.createElement("li");
+  const now = new Date();
+  li.innerHTML = '<span class="' + (on ? "on" : "") + '">' + text + '</span><span class="t">' + now.toLocaleTimeString("de-DE") + '</span>';
+  ul.prepend(li); while (ul.children.length > 40) ul.lastChild.remove();
+}
+
+/* ---------- MIDI-Ereignisse ---------- */
+function noteOn(n, v){
+  held.add(n); energy[idx(n)] = Math.max(.5, v / 127); kick();
+  startNote(n, v);
+  notes++; $("sNotes").textContent = notes; $("sVel").textContent = v;
+  $("nowNote").textContent = noteName(n); $("nowInfo").textContent = "Ton " + n + " · Stärke " + v;
+  logLine("Ton " + noteName(n) + " (" + n + "), Stärke " + v, true);
+}
+function noteOff(n){ held.delete(n); stopNote(n, false); kick(); }
+
+function handle(type, ch, a, b){
+  if (type === 0x90 && b > 0) noteOn(a, b);
+  else if (type === 0x90 || type === 0x80) noteOff(a);
+  else if (type === 0xB0){
+    if (a === 7)  { ccVol = b / 127; setVolume(); }
+    else if (a === 64) setSustain(b >= 64);
+    else if (a === 120 || a === 123) { held.clear(); stopAll(); kick(); }
+  }
+  else if (type === 0xC0){ $("sProg").textContent = a; logLine("Instrument " + a, false); }
+  else if (type === 0xE0) setBend((((b << 7) | a) - 8192) / 8192 * 200);
+}
+
+// BLE-MIDI-Paket: Kopfbyte, dann je Meldung Zeitstempel + Status + Daten (Running Status erlaubt)
+function parse(v){
+  let i = 1, st = 0;
+  while (i < v.length){
+    if (v[i] & 0x80) i++;                                  // Zeitstempel
+    if (i >= v.length) break;
+    if (v[i] & 0x80) st = v[i++];                          // Status
+    if (st >= 0xF0){ while (i < v.length && !(v[i] & 0x80)) i++; continue; }
+    const need = (st & 0xF0) === 0xC0 || (st & 0xF0) === 0xD0 ? 1 : 2, d = [];
+    while (d.length < need && i < v.length && !(v[i] & 0x80)) d.push(v[i++]);
+    if (d.length === need) handle(st & 0xF0, st & 15, d[0], d[1]);
+  }
+}
+
+/* ---------- Bluetooth ---------- */
+let device = null, charac = null;
+function setStatus(kind, text){ $("status").className = "status " + kind; $("statusText").textContent = text; }
+function showMsg(text){ const m = $("msg"); m.hidden = !text; m.textContent = text || ""; }
+function buttons(connected){
+  $("connectBtn").hidden = connected || !!device && !connected && false;
+  $("disconnectBtn").hidden = !connected;
+  $("reconnectBtn").hidden = connected || !device;
+}
+function onData(e){ const dv = e.target.value; parse(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength)); }
+function onLost(){
+  held.clear(); stopAll(); kick();
+  setStatus("err", "Verbindung verloren"); buttons(false);
+  showMsg("Die Verbindung wurde getrennt. Prüfe, ob die Harfe eingeschaltet ist, und tippe auf Erneut verbinden.");
+}
+async function link(){
+  setStatus("busy", "Verbinde …"); showMsg("");
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(SERVICE);
+  charac = await svc.getCharacteristic(CHAR);
+  await charac.startNotifications();
+  charac.addEventListener("characteristicvaluechanged", onData);
+  setStatus("on", "Verbunden mit " + (device.name || "Midi-Jo-H")); buttons(true);
+  logLine("Verbunden", false);
+}
+async function connect(){
+  initAudio();
+  if (!navigator.bluetooth){
+    showMsg("Dieser Browser kann kein Web Bluetooth. Öffne die Datei in Chrome oder Edge (PC oder Android).");
+    setStatus("err", "Nicht unterstützt"); return;
+  }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE] }, { namePrefix: "Midi-Jo" }],
+      optionalServices: [SERVICE]
+    });
+    device.addEventListener("gattserverdisconnected", onLost);
+    await link();
+  } catch (err){
+    buttons(false);
+    if (err && err.name === "NotFoundError"){ setStatus("", "Nicht verbunden"); showMsg("Keine Harfe ausgewählt. Schalte die Harfe ein, trenne sie von anderen Apps und versuche es erneut."); }
+    else { setStatus("err", "Verbindung fehlgeschlagen"); showMsg("Verbindung fehlgeschlagen (" + (err && err.message ? err.message : err) + "). Die Harfe darf nur mit einem Gerät gleichzeitig verbunden sein."); }
+  }
+}
+async function reconnect(){ try { initAudio(); await link(); } catch (err){ setStatus("err", "Verbindung fehlgeschlagen"); showMsg("Erneutes Verbinden ging nicht. Tippe auf Mit Harfe verbinden und wähle die Harfe neu aus."); $("connectBtn").hidden = false; } }
+function disconnect(){ if (device && device.gatt.connected) device.gatt.disconnect(); }
+
+/* ---------- Bedienung ---------- */
+$("connectBtn").addEventListener("click", connect);
+$("reconnectBtn").addEventListener("click", reconnect);
+$("disconnectBtn").addEventListener("click", disconnect);
+$("vol").addEventListener("input", setVolume);
+$("reverb").addEventListener("change", setReverb);
+$("sound").addEventListener("change", e => { sound = e.target.value; });
+$("testBtn").addEventListener("click", () => { initAudio(); [60, 64, 67, 72].forEach((n, i) => setTimeout(() => { noteOn(n, 100); setTimeout(() => noteOff(n), 300); }, i * 140)); });
+
+function fieldNote(ev){
+  const r = cv.getBoundingClientRect(), step = r.width / (HIGH - LOW + 2);
+  return Math.min(HIGH, Math.max(LOW, LOW + Math.round((ev.clientX - r.left) / step) - 1));
+}
+let down = null;
+cv.addEventListener("pointerdown", ev => { initAudio(); down = fieldNote(ev); noteOn(down, 100); cv.setPointerCapture(ev.pointerId); });
+cv.addEventListener("pointermove", ev => { if (down === null) return; const n = fieldNote(ev); if (n !== down){ noteOff(down); down = n; noteOn(n, 100); } });
+const up = () => { if (down !== null){ noteOff(down); down = null; } };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+
+window.addEventListener("resize", resize);
+resize();
+if (!navigator.bluetooth) showMsg("Dieser Browser kann kein Web Bluetooth. Öffne die Datei in Chrome oder Edge (PC oder Android).");
+</script>
+</body>
+</html>
