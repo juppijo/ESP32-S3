@@ -69,8 +69,13 @@ canvas{display:block;width:100%;height:clamp(240px,42vh,410px);touch-action:none
 
 .panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:14px;margin-top:14px}
 .box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}
-.box-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.box-head-right{display:flex;align-items:center;gap:6px}
 .box h2{font-family:var(--serif);font-size:1.05rem;margin:0;font-weight:600}
+.collapse-btn{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:2px 8px;font-size:.82rem;line-height:1.3;cursor:pointer}
+.collapse-btn:hover{color:var(--text);border-color:var(--muted)}
+.box.collapsed > *:not(.box-head){display:none!important}
+.box.collapsed .box-head{margin-bottom:0}
 
 label{display:block;color:var(--muted);font-size:.84rem;margin:9px 0 4px}
 .row{display:flex;gap:8px;align-items:center}
@@ -101,6 +106,9 @@ input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
 .chord-btn{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:.88rem;transition:transform .08s,border-color .15s,background .15s}
 .chord-btn:hover{border-color:var(--accent)}
 .chord-btn.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);transform:translateY(-1px)}
+.loop-badge{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.loop-badge.rec{border-color:var(--signal);color:var(--signal);font-weight:700}
+.loop-badge.play{border-color:var(--ok);color:var(--ok);font-weight:700}
 .msg{margin-top:12px;padding:11px 14px;border-radius:11px;border:1px solid var(--signal);color:var(--text);background:rgba(255,106,87,.12);font-size:.9rem}
 .msg[hidden]{display:none}
 footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-align:center}
@@ -121,6 +129,8 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
       <button class="btn ghost" id="disconnectBtn" hidden>Trennen</button>
       <button class="btn ghost sm" id="usbMidiBtn" title="USB- oder virtuelle MIDI-Ports (z. B. MIDIberry / QSynth) aktivieren">USB-MIDI</button>
       <button class="btn ghost sm danger" id="panicBtn" title="Alle hängenden Töne sofort stoppen (Esc)">Stopp</button>
+      <button class="btn ghost sm" id="collapseAllBtn" title="Alle Kästchen einklappen">Alle zu</button>
+      <button class="btn ghost sm" id="expandAllBtn" title="Alle Kästchen ausklappen">Alle auf</button>
       <select id="themeSel" aria-label="Farbschema" style="width:auto;padding:6px 10px;font-size:.85rem">
         <option value="abyss">Tiefsee</option>
         <option value="amber">Bernstein</option>
@@ -162,7 +172,7 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
   <div class="panel">
     <!-- Kasten 1: Klang & SoundFont -->
     <div class="box">
-      <div class="box-head"><h2>Klang &amp; SoundFont (.sf2)</h2></div>
+      <div class="box-head"><h2>Klang &amp; SoundFont (.sf2)</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
       <label for="sound">Klangerzeuger</label>
       <select id="sound">
         <option value="harp">Konzertharfe (Synthese)</option>
@@ -192,6 +202,20 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
       <label for="reverbAmt">Raumhall <span class="val-tag" id="revVal">45 %</span></label>
       <input type="range" id="reverbAmt" min="0" max="100" value="45">
 
+      <label for="delayMix">Stereo-Delay (Echo) <span class="val-tag" id="delayMixVal">22 %</span></label>
+      <input type="range" id="delayMix" min="0" max="100" value="22">
+
+      <div class="row">
+        <div>
+          <label for="delayTime">Echo-Zeit <span class="val-tag" id="delayTimeVal">340 ms</span></label>
+          <input type="range" id="delayTime" min="80" max="900" step="10" value="340">
+        </div>
+        <div>
+          <label for="delayFb">Rückwurf <span class="val-tag" id="delayFbVal">38 %</span></label>
+          <input type="range" id="delayFb" min="0" max="80" step="2" value="38">
+        </div>
+      </div>
+
       <div class="row" style="margin-top:12px">
         <button class="btn ghost sm" id="testBtn">Klangtest (Arpeggio)</button>
         <button class="btn ghost sm" id="sustainBtn">Haltepedal: Aus</button>
@@ -200,7 +224,7 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
 
     <!-- Kasten 2: MIDI-Anpassung & Status -->
     <div class="box">
-      <div class="box-head"><h2>Harfe &amp; MIDI-Steuerung</h2></div>
+      <div class="box-head"><h2>Harfe &amp; MIDI-Steuerung</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
       <div class="row">
         <div>
           <label for="transpose">Transponieren (Halbtöne)</label>
@@ -237,7 +261,7 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
 
     <!-- Kasten 2b: Akkorde, Zupfen & Bordun -->
     <div class="box">
-      <div class="box-head"><h2>Akkorde &amp; Begleitung</h2></div>
+      <div class="box-head"><h2>Akkorde &amp; Begleitung</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
       <div class="row">
         <div>
           <label for="chordMode">Spielmodus</label>
@@ -293,11 +317,68 @@ footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-ali
       </div>
     </div>
 
+    <!-- Kasten 2c: Live-Looper -->
+    <div class="box">
+      <div class="box-head">
+        <h2>Live-Looper</h2>
+        <div class="box-head-right"><span class="loop-badge" id="loopState">Bereit</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn sm" id="loopRecBtn">Aufnahme</button>
+        <button type="button" class="btn ghost sm" id="loopPlayBtn" disabled>Wiedergabe</button>
+        <button type="button" class="btn ghost sm danger" id="loopClearBtn" disabled>Löschen</button>
+      </div>
+      <label class="check"><input type="checkbox" id="loopOverdub" checked> Overdub (weitere Schichten aufnehmen)</label>
+      <div class="sfinfo" id="loopInfo" style="margin-top:8px">Keine Schleife aufgenommen (0 Ereignisse)</div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn ghost sm" id="loopExportBtn" disabled>Loop speichern (.json)</button>
+        <button type="button" class="btn ghost sm" id="loopImportBtn">Loop laden</button>
+        <input type="file" id="loopFile" accept=".json" hidden>
+      </div>
+    </div>
+
+    <!-- Kasten 2d: MIDI-Datei-Folge (Step-by-Step bei jedem Ton) -->
+    <div class="box">
+      <div class="box-head">
+        <h2>MIDI-Datei bei jedem Ton</h2>
+        <div class="box-head-right"><span class="loop-badge" id="midSeqBadge">Aus</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
+      </div>
+      <label for="midSeqFile">Standard-MIDI-Datei (.mid / .midi) laden</label>
+      <div class="row">
+        <input type="file" id="midSeqFile" class="file" accept=".mid,.midi">
+        <button type="button" class="btn ghost sm" id="midSeqClearBtn" hidden title="MIDI-Datei entfernen" style="flex:0 0 auto">×</button>
+      </div>
+      <div class="sfinfo" id="midSeqInfo">Keine MIDI-Datei geladen</div>
+
+      <label class="check"><input type="checkbox" id="midSeqActive"> Jeden ankommenden Ton durch die MIDI-Noten ersetzen</label>
+      <div class="row">
+        <div>
+          <label for="midSeqStepMode">Fortschritt</label>
+          <select id="midSeqStepMode">
+            <option value="trigger" selected>Bei jedem Anschlag (Note-On)</option>
+            <option value="pair">Bei Anschlag &amp; Lösen</option>
+          </select>
+        </div>
+        <div>
+          <label for="midSeqLoop">Ende der Datei</label>
+          <select id="midSeqLoop">
+            <option value="loop" selected>Von vorn beginnen (Loop)</option>
+            <option value="clamp">Am letzten Ton bleiben</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" id="midSeqResetBtn" disabled>Position auf 1</button>
+        <span class="sfinfo" id="midSeqPosInfo" style="margin:0;text-align:right">Ton 0 / 0</span>
+      </div>
+    </div>
+
     <!-- Kasten 3: MIDI-Protokoll -->
     <div class="box">
       <div class="box-head">
         <h2>MIDI-Verlauf</h2>
-        <button class="btn ghost sm" id="clearLogBtn">Leeren</button>
+        <div class="box-head-right"><button class="btn ghost sm" id="clearLogBtn">Leeren</button><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
       </div>
       <ul class="log" id="log"><li><span>Bereit – warte auf MIDI-Signale</span></li></ul>
     </div>
@@ -357,14 +438,34 @@ function initAudio(){
   }
   reverbNode.buffer = buf;
 
+  const delayNode = ac.createDelay(1.5);
+  delayNode.delayTime.value = 0.34;
+  const delayFbNode = ac.createGain();
+  delayFbNode.gain.value = 0.38;
+  const delayFilter = ac.createBiquadFilter();
+  delayFilter.type = "lowpass";
+  delayFilter.frequency.value = 2600;
+  const delayWet = ac.createGain();
+  delayWet.gain.value = 0.22;
+
+  delayNode.connect(delayFilter);
+  delayFilter.connect(delayFbNode);
+  delayFbNode.connect(delayNode);
+  delayFilter.connect(delayWet);
+
   master.connect(dry);
   master.connect(reverbNode);
+  master.connect(delayNode);
   reverbNode.connect(wet);
   dry.connect(comp);
   wet.connect(comp);
+  delayWet.connect(comp);
   comp.connect(ac.destination);
+  window.__midiJoHDelay = { delayNode, delayFbNode, delayWet };
+
   setVolume();
   setReverb();
+  setDelay();
 }
 
 function getMaxDur(){
@@ -387,6 +488,20 @@ function setReverb(){
     const amt = r / 100;
     dry.gain.setTargetAtTime(1 - amt * 0.35, ac.currentTime, 0.02);
     wet.gain.setTargetAtTime(amt * 0.85, ac.currentTime, 0.02);
+  }
+}
+function setDelay(){
+  const mix = +$("delayMix").value;
+  const ms  = +$("delayTime").value;
+  const fb  = +$("delayFb").value;
+  $("delayMixVal").textContent = mix + " %";
+  $("delayTimeVal").textContent = ms + " ms";
+  $("delayFbVal").textContent = fb + " %";
+  if (ac && window.__midiJoHDelay){
+    const t = ac.currentTime;
+    window.__midiJoHDelay.delayWet.gain.setTargetAtTime((mix / 100) * 0.7, t, 0.02);
+    window.__midiJoHDelay.delayNode.delayTime.setTargetAtTime(ms / 1000, t, 0.02);
+    window.__midiJoHDelay.delayFbNode.gain.setTargetAtTime(Math.min(0.85, fb / 100), t, 0.02);
   }
 }
 
@@ -984,7 +1099,7 @@ function parseBleMidi(v){
 }
 
 /* ---------- Web Bluetooth ---------- */
-let device = null, charac = null, stage = "", linking = false;
+let device = null, charac = null, stage = "", linking = false, manualDisconnect = false, autoReconnecting = false;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 function setStatus(kind, text){
@@ -1005,48 +1120,68 @@ function onBleData(e){
   const dv = e.target.value;
   parseBleMidi(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
 }
+
 async function onLost(){
-  if (linking) return;
+  if (linking || autoReconnecting) return;
   held.clear(); renderBadges(); stopAll(); kick();
-  setStatus("busy", "Verbindung unterbrochen – verbinde neu …");
   buttons(false);
+  if (manualDisconnect){
+    manualDisconnect = false;
+    setStatus("", "Getrennt");
+    logLine("BLE-Verbindung getrennt", false);
+    return;
+  }
+  autoReconnecting = true;
+  setStatus("busy", "Verbindung unterbrochen – verbinde neu …");
   try {
-    await pause(400);
-    await link();
+    await pause(650);
+    await link(5);
   } catch (err){
     setStatus("err", "Verbindung getrennt");
     buttons(false);
-    showMsg("BLE-Verbindung unterbrochen (9 Versuche fehlgeschlagen). Prüfe, ob die Harfe eingeschaltet ist, und tippe auf „Erneut verbinden“.");
+    showMsg("BLE-Verbindung zur Harfe unterbrochen. Prüfe, ob der ESP32/BLE-Controller an ist, und klicke auf „Erneut verbinden“.");
+  } finally {
+    autoReconnecting = false;
   }
 }
 
-async function link(){
+async function link(maxAttempts = 6){
+  if (!device || !device.gatt) throw new Error("Kein BLE-Gerät vorhanden");
   setStatus("busy", "Verbinde …"); showMsg("");
   linking = true;
   let lastErr;
-  const maxAttempts = 9;
   for (let attempt = 1; attempt <= maxAttempts; attempt++){
     try {
-      stage = "Verbindungsaufbau (" + attempt + "/" + maxAttempts + ")";
-      setStatus("busy", stage);
+      stage = "GATT-Trennen/Vorbereiten (" + attempt + "/" + maxAttempts + ")";
       if (device.gatt.connected){
         try { device.gatt.disconnect(); } catch (e){}
-        await pause(250);
+        await pause(450 + attempt * 120);
+      } else if (attempt > 1){
+        await pause(550 + attempt * 150);
       }
+
+      stage = "Verbindungsaufbau (" + attempt + "/" + maxAttempts + ")";
+      setStatus("busy", stage);
       const server = await device.gatt.connect();
-      await pause(350 + Math.min(attempt * 80, 500));
-      if (!server.connected) throw new Error("GATT-Server direkt wieder getrennt");
+      await pause(450 + Math.min(attempt * 100, 600));
+      if (!server.connected) throw new Error("GATT nach Connect direkt getrennt");
+
       stage = "MIDI-Dienst suchen (" + attempt + "/" + maxAttempts + ")";
       setStatus("busy", stage);
       const svc = await server.getPrimaryService(SERVICE);
+      await pause(150);
+
       stage = "MIDI-Merkmal öffnen (" + attempt + "/" + maxAttempts + ")";
       setStatus("busy", stage);
       charac = await svc.getCharacteristic(CHAR);
+      await pause(150);
+
       stage = "Benachrichtigungen starten (" + attempt + "/" + maxAttempts + ")";
       setStatus("busy", stage);
       await charac.startNotifications();
       charac.removeEventListener("characteristicvaluechanged", onBleData);
       charac.addEventListener("characteristicvaluechanged", onBleData);
+
       linking = false;
       setStatus("on", "BLE: " + (device.name || "Midi-Jo-H"));
       buttons(true);
@@ -1055,10 +1190,7 @@ async function link(){
     } catch (err){
       lastErr = err;
       logLine("BLE Versuch " + attempt + "/" + maxAttempts + " fehlgeschlagen: " + (err?.message || err), false);
-      try { device.gatt.disconnect(); } catch (e){}
-      if (attempt < maxAttempts){
-        await pause(500 + attempt * 120);
-      }
+      try { if (device.gatt.connected) device.gatt.disconnect(); } catch (e){}
     }
   }
   linking = false;
@@ -1072,31 +1204,60 @@ async function connectBle(){
     setStatus("err", "Kein BLE");
     return;
   }
+  manualDisconnect = false;
   try {
-    device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [SERVICE] }, { namePrefix: "Midi-Jo" }],
+    const picked = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE] }, { namePrefix: "Midi-Jo" }, { namePrefix: "ESP32" }],
       optionalServices: [SERVICE]
     });
+    if (device && device !== picked){
+      try { device.removeEventListener("gattserverdisconnected", onLost); } catch(e){}
+      if (device.gatt?.connected) try { device.gatt.disconnect(); } catch(e){}
+    }
+    device = picked;
+    device.removeEventListener("gattserverdisconnected", onLost);
     device.addEventListener("gattserverdisconnected", onLost);
-    await link();
+    await link(6);
   } catch (err){
     buttons(false);
     if (err && err.name === "NotFoundError"){
       setStatus("", "Nicht verbunden");
-      showMsg("Keine Harfe ausgewählt.");
+      showMsg("Keine Harfe ausgewählt. Falls sie nicht in der Liste auftaucht: BLE an der Harfe neu starten und im System-Bluetooth (Windows/Android) nicht blockiert lassen.");
     } else {
       setStatus("err", "Fehlgeschlagen");
-      showMsg("Fehler bei " + stage + ": " + (err?.message || err) + ". Hinweis: BLE-MIDI erlaubt meist nur eine App-Verbindung gleichzeitig.");
+      showMsg("Fehler bei " + stage + ": " + (err?.message || err) + ". Tipps: 1) Andere BLE-Apps/Tabs trennen, 2) Harfe kurz aus/an, 3) ggf. „Erneut verbinden“ klicken.");
     }
   }
 }
 
 async function reconnectBle(){
-  try { initAudio(); await link(); }
-  catch (err){ setStatus("err", "Fehlgeschlagen"); showMsg("Erneutes Verbinden fehlgeschlagen. Bitte neu auswählen."); }
+  manualDisconnect = false;
+  try {
+    initAudio();
+    if (!device && navigator.bluetooth?.getDevices){
+      const known = await navigator.bluetooth.getDevices();
+      if (known && known.length){
+        device = known[0];
+        device.removeEventListener("gattserverdisconnected", onLost);
+        device.addEventListener("gattserverdisconnected", onLost);
+      }
+    }
+    await link(6);
+  } catch (err){
+    setStatus("err", "Fehlgeschlagen");
+    showMsg("Erneutes Verbinden fehlgeschlagen (" + stage + "). Bitte ggf. auf „BLE-Harfe verbinden“ klicken oder die Harfe neu starten.");
+  }
 }
+
 function disconnectBle(){
-  if (device && device.gatt.connected) device.gatt.disconnect();
+  manualDisconnect = true;
+  held.clear(); renderBadges(); stopAll(true); kick();
+  if (device && device.gatt && device.gatt.connected){
+    try { device.gatt.disconnect(); } catch (e){}
+  } else {
+    buttons(false);
+    setStatus("", "Getrennt");
+  }
 }
 
 /* ---------- USB / Standard Web-MIDI Fallback ---------- */
@@ -1519,6 +1680,388 @@ function toggleDrone(){
   logLine("Bordun D2/D3/A3 gestartet", true);
 }
 $("droneBtn").addEventListener("click", toggleDrone);
+
+/* ---------- Stereo-Delay Controls ---------- */
+$("delayMix").addEventListener("input", setDelay);
+$("delayTime").addEventListener("input", setDelay);
+$("delayFb").addEventListener("input", setDelay);
+
+/* ---------- Live-Looper (MIDI-Schleife mit Overdub & Export/Import) ---------- */
+let loopRec = false, loopPlaying = false, loopStartMs = 0, loopLenMs = 0;
+let loopEvents = []; // { t: msOffset, kind: 'on'|'off'|'chord', note, vel, ch, qual }
+let loopPlayTimer = null;
+
+function updateLoopUi(){
+  const badge = $("loopState");
+  if (loopRec){
+    badge.className = "loop-badge rec";
+    badge.textContent = "Aufnahme";
+    $("loopRecBtn").textContent = "Aufnahme beenden";
+  } else if (loopPlaying){
+    badge.className = "loop-badge play";
+    badge.textContent = "Läuft";
+    $("loopRecBtn").textContent = $("loopOverdub").checked ? "Overdub" : "Neu aufnehmen";
+  } else {
+    badge.className = "loop-badge";
+    badge.textContent = "Bereit";
+    $("loopRecBtn").textContent = "Aufnahme";
+  }
+
+  const hasLoop = loopEvents.length > 0 && loopLenMs > 0;
+  $("loopPlayBtn").disabled = !hasLoop;
+  $("loopPlayBtn").textContent = loopPlaying ? "Loop stoppen" : "Wiedergabe";
+  $("loopClearBtn").disabled = !hasLoop && !loopRec;
+  $("loopExportBtn").disabled = !hasLoop;
+
+  const sec = (loopLenMs / 1000).toFixed(1).replace(".", ",");
+  $("loopInfo").textContent = hasLoop
+    ? loopEvents.length + " Ereignisse · Länge " + sec + " s"
+    : "Keine Schleife aufgenommen (0 Ereignisse)";
+}
+
+function recordLoopEvent(ev){
+  if (!loopRec) return;
+  const now = performance.now();
+  if (!loopStartMs) loopStartMs = now;
+  const rel = loopLenMs > 0 ? ((now - loopStartMs) % loopLenMs) : (now - loopStartMs);
+  loopEvents.push({ ...ev, t: Math.max(0, Math.round(rel)) });
+  loopEvents.sort((a, b) => a.t - b.t);
+  updateLoopUi();
+}
+
+function dispatchLoopEvent(ev){
+  if (ev.kind === "on"){
+    _origNoteOn(ev.note, ev.vel || 90, ev.ch || 0);
+  } else if (ev.kind === "off"){
+    _origNoteOff(ev.note);
+  } else if (ev.kind === "chord"){
+    triggerChord(ev.note, ev.vel || 90, ev.ch || 0, ev.qual || null);
+  }
+}
+
+function stopLoopPlayback(){
+  loopPlaying = false;
+  if (loopPlayTimer){
+    clearTimeout(loopPlayTimer);
+    loopPlayTimer = null;
+  }
+  updateLoopUi();
+}
+
+function startLoopPlayback(){
+  if (!loopEvents.length || loopLenMs <= 0) return;
+  initAudio();
+  stopLoopPlayback();
+  loopPlaying = true;
+  updateLoopUi();
+
+  const runCycle = () => {
+    if (!loopPlaying) return;
+    loopEvents.forEach(ev => {
+      setTimeout(() => {
+        if (loopPlaying) dispatchLoopEvent(ev);
+      }, ev.t);
+    });
+    loopPlayTimer = setTimeout(runCycle, loopLenMs);
+  };
+  runCycle();
+}
+
+$("loopRecBtn").addEventListener("click", () => {
+  initAudio();
+  if (!loopRec){
+    if (!loopLenMs || !$("loopOverdub").checked){
+      loopEvents = [];
+      loopLenMs = 0;
+    }
+    loopRec = true;
+    loopStartMs = performance.now();
+    if (loopLenMs > 0 && !loopPlaying) startLoopPlayback();
+    logLine("Looper-Aufnahme gestartet", true);
+  } else {
+    loopRec = false;
+    const elapsed = Math.max(400, Math.round(performance.now() - loopStartMs));
+    if (loopLenMs === 0) loopLenMs = elapsed;
+    logLine("Looper-Aufnahme beendet (" + (loopLenMs / 1000).toFixed(1) + " s)", false);
+    if (loopEvents.length > 0 && !loopPlaying) startLoopPlayback();
+  }
+  updateLoopUi();
+});
+
+$("loopPlayBtn").addEventListener("click", () => {
+  if (loopPlaying) stopLoopPlayback();
+  else startLoopPlayback();
+});
+
+$("loopClearBtn").addEventListener("click", () => {
+  loopRec = false;
+  stopLoopPlayback();
+  loopEvents = [];
+  loopLenMs = 0;
+  updateLoopUi();
+  logLine("Looper gelöscht", false);
+});
+
+$("loopExportBtn").addEventListener("click", () => {
+  const payload = { version: 1, lengthMs: loopLenMs, events: loopEvents };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+  a.download = "midi-jo-h-loop.json";
+  a.click();
+});
+
+$("loopImportBtn").addEventListener("click", () => $("loopFile").click());
+$("loopFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.events)) throw new Error("Ungültig");
+    stopLoopPlayback();
+    loopRec = false;
+    loopEvents = data.events;
+    loopLenMs = parseInt(data.lengthMs, 10) || Math.max(500, ...loopEvents.map(x => (x.t || 0) + 400));
+    updateLoopUi();
+    logLine("Loop geladen: " + f.name, false);
+  } catch (err){
+    showMsg("Loop-Datei ungültig.");
+  }
+});
+
+// Hook into noteOn / noteOff / triggerChord for live loop recording
+const _preLoopNoteOn = noteOn;
+noteOn = function(rawNote, v, ch = 0){
+  recordLoopEvent({ kind: $("chordMode").value !== "single" ? "chord" : "on", note: rawNote, vel: v, ch });
+  _preLoopNoteOn(rawNote, v, ch);
+};
+const _preLoopNoteOff = noteOff;
+noteOff = function(rawNote){
+  recordLoopEvent({ kind: $("chordMode").value !== "single" ? "off" : "off", note: rawNote });
+  _preLoopNoteOff(rawNote);
+};
+const _preLoopTriggerChord = triggerChord;
+triggerChord = function(triggerMidi, vel, ch = 0, explicitQual = null, labelOverride = null){
+  if (loopRec){
+    const now = performance.now();
+    if (!loopStartMs) loopStartMs = now;
+    const rel = loopLenMs > 0 ? ((now - loopStartMs) % loopLenMs) : (now - loopStartMs);
+    loopEvents.push({ kind: "chord", note: triggerMidi, vel, ch, qual: explicitQual, t: Math.max(0, Math.round(rel)) });
+    loopEvents.sort((a, b) => a.t - b.t);
+    updateLoopUi();
+  }
+  _preLoopTriggerChord(triggerMidi, vel, ch, explicitQual, labelOverride);
+};
+
+updateLoopUi();
+
+/* ---------- MIDI-Datei bei jedem ankommenden Ton (.mid / .midi) ---------- */
+let midSeqNotes = []; // [{ note, vel, ch }]
+let midSeqIdx = 0;
+const midSeqActiveNoteByTrigger = new Map(); // incomingRawNote -> playedMidSeqNote
+
+function parseStandardMidiFile(arrayBuffer){
+  const dv = new DataView(arrayBuffer);
+  const u8 = new Uint8Array(arrayBuffer);
+  const str4 = off => String.fromCharCode(u8[off], u8[off+1], u8[off+2], u8[off+3]);
+  if (arrayBuffer.byteLength < 14 || str4(0) !== "MThd"){
+    throw new Error("Keine gültige Standard-MIDI-Datei (MThd fehlt)");
+  }
+  const headerLen = dv.getUint32(4, false);
+  const numTracks = dv.getUint16(10, false);
+  let pos = 8 + headerLen;
+  const collected = [];
+
+  const readVarLen = () => {
+    let val = 0;
+    for (let k = 0; k < 4 && pos < u8.length; k++){
+      const b = u8[pos++];
+      val = (val << 7) | (b & 0x7F);
+      if (!(b & 0x80)) break;
+    }
+    return val;
+  };
+
+  for (let trk = 0; trk < numTracks && pos + 8 <= u8.length; trk++){
+    const cid = str4(pos);
+    const tlen = dv.getUint32(pos + 4, false);
+    pos += 8;
+    const tend = Math.min(u8.length, pos + tlen);
+    let runningStatus = 0;
+    let absTick = 0;
+
+    while (pos < tend){
+      const delta = readVarLen();
+      absTick += delta;
+      if (pos >= tend) break;
+
+      let b = u8[pos];
+      if (b & 0x80){
+        runningStatus = b;
+        pos++;
+      } else {
+        b = runningStatus;
+      }
+      if (!b) continue;
+
+      if (b === 0xFF){
+        if (pos >= tend) break;
+        const metaType = u8[pos++];
+        const mlen = readVarLen();
+        if (metaType === 0x2F){ pos = tend; break; }
+        pos = Math.min(tend, pos + mlen);
+      } else if (b === 0xF0 || b === 0xF7){
+        const slen = readVarLen();
+        pos = Math.min(tend, pos + slen);
+      } else {
+        const cmd = b & 0xF0;
+        const ch = b & 0x0F;
+        const d1 = pos < tend ? u8[pos++] : 0;
+        const d2 = (cmd === 0xC0 || cmd === 0xD0) ? 0 : (pos < tend ? u8[pos++] : 0);
+        if (cmd === 0x90 && d2 > 0){
+          collected.push({ note: d1 & 0x7F, vel: d2 & 0x7F, ch, tick: absTick, trk });
+        }
+      }
+    }
+    pos = tend;
+  }
+
+  // Stabil nach Track/Tick sortieren, damit Akkorde/Melodien in natürlicher Reihenfolge laufen
+  collected.sort((a, b) => (a.tick - b.tick) || (a.trk - b.trk));
+  return collected.map(({ note, vel, ch }) => ({ note, vel, ch }));
+}
+
+function updateMidSeqUi(){
+  const enabled = $("midSeqActive").checked && midSeqNotes.length > 0;
+  const badge = $("midSeqBadge");
+  badge.className = enabled ? "loop-badge play" : "loop-badge";
+  badge.textContent = enabled ? "Aktiv" : (midSeqNotes.length ? "Bereit" : "Aus");
+  $("midSeqResetBtn").disabled = midSeqNotes.length === 0;
+  $("midSeqPosInfo").textContent = midSeqNotes.length
+    ? "Ton " + Math.min(midSeqIdx + 1, midSeqNotes.length) + " / " + midSeqNotes.length
+    : "Ton 0 / 0";
+}
+
+function advanceMidSeqIndex(){
+  if (!midSeqNotes.length) return;
+  if ($("midSeqLoop").value === "clamp"){
+    midSeqIdx = Math.min(midSeqNotes.length - 1, midSeqIdx + 1);
+  } else {
+    midSeqIdx = (midSeqIdx + 1) % midSeqNotes.length;
+  }
+}
+
+$("midSeqFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    const parsed = parseStandardMidiFile(buf);
+    if (!parsed.length) throw new Error("Keine Note-On-Ereignisse in der MIDI-Datei gefunden");
+    midSeqNotes = parsed;
+    midSeqIdx = 0;
+    midSeqActiveNoteByTrigger.clear();
+    $("midSeqActive").checked = true;
+    $("midSeqClearBtn").hidden = false;
+    $("midSeqInfo").textContent = f.name + " · " + midSeqNotes.length + " Noten geladen";
+    updateMidSeqUi();
+    logLine("MIDI-Datei geladen: " + f.name + " (" + midSeqNotes.length + " Noten)", false);
+  } catch (err){
+    midSeqNotes = [];
+    midSeqIdx = 0;
+    $("midSeqInfo").textContent = "Fehler: " + (err && err.message ? err.message : err);
+    updateMidSeqUi();
+  }
+});
+
+$("midSeqClearBtn").addEventListener("click", () => {
+  midSeqNotes = [];
+  midSeqIdx = 0;
+  midSeqActiveNoteByTrigger.clear();
+  $("midSeqActive").checked = false;
+  $("midSeqFile").value = "";
+  $("midSeqClearBtn").hidden = true;
+  $("midSeqInfo").textContent = "Keine MIDI-Datei geladen";
+  updateMidSeqUi();
+});
+
+$("midSeqResetBtn").addEventListener("click", () => {
+  midSeqIdx = 0;
+  updateMidSeqUi();
+  logLine("MIDI-Sequenz auf Ton 1 gesetzt", false);
+});
+
+$("midSeqActive").addEventListener("change", updateMidSeqUi);
+$("midSeqLoop").addEventListener("change", updateMidSeqUi);
+
+// In noteOn / noteOff einklinken: bei jedem eingehenden Ton die nächste Note aus der MIDI-Datei abspielen
+const _preSeqNoteOn = noteOn;
+noteOn = function(rawNote, v, ch = 0){
+  if ($("midSeqActive").checked && midSeqNotes.length > 0){
+    const item = midSeqNotes[midSeqIdx];
+    const outNote = item.note;
+    const outVel = v || item.vel || 90;
+    midSeqActiveNoteByTrigger.set(rawNote, outNote);
+    advanceMidSeqIndex();
+    updateMidSeqUi();
+    _preSeqNoteOn(outNote, outVel, ch);
+    return;
+  }
+  _preSeqNoteOn(rawNote, v, ch);
+};
+
+const _preSeqNoteOff = noteOff;
+noteOff = function(rawNote){
+  if (midSeqActiveNoteByTrigger.has(rawNote)){
+    const mapped = midSeqActiveNoteByTrigger.get(rawNote);
+    midSeqActiveNoteByTrigger.delete(rawNote);
+    if ($("midSeqStepMode").value === "pair" && $("midSeqActive").checked && midSeqNotes.length > 0){
+      advanceMidSeqIndex();
+      updateMidSeqUi();
+    }
+    _preSeqNoteOff(mapped);
+    return;
+  }
+  _preSeqNoteOff(rawNote);
+};
+
+updateMidSeqUi();
+
+/* ---------- Kästchen ein- und ausklappbar ---------- */
+function setBoxCollapsed(box, collapsed){
+  if (!box) return;
+  box.classList.toggle("collapsed", collapsed);
+  const btn = box.querySelector(".collapse-btn");
+  if (btn){
+    btn.textContent = collapsed ? "+" : "–";
+    btn.setAttribute("aria-expanded", String(!collapsed));
+  }
+}
+
+document.querySelectorAll(".panel .box").forEach((box, idx) => {
+  box.dataset.boxIdx = String(idx);
+  const btn = box.querySelector(".collapse-btn");
+  const head = box.querySelector(".box-head");
+  if (btn){
+    btn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      setBoxCollapsed(box, !box.classList.contains("collapsed"));
+    });
+  }
+  if (head){
+    head.style.cursor = "pointer";
+    head.addEventListener("click", ev => {
+      if (ev.target.closest("button")) return;
+      setBoxCollapsed(box, !box.classList.contains("collapsed"));
+    });
+  }
+});
+
+$("collapseAllBtn").addEventListener("click", () => {
+  document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, true));
+});
+$("expandAllBtn").addEventListener("click", () => {
+  document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, false));
+});
 
 /* ---------- Start ---------- */
 window.addEventListener("resize", resize);
