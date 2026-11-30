@@ -1,0 +1,17 @@
+{
+  "theme": "abyss",
+  "range": "48,84",
+  "scale": "all",
+  "sound": "harp",
+  "maxDur": "4.5",
+  "ignoreNoteOff": true,
+  "chordMode": "single",
+  "chordStyle": "triad",
+  "strumMs": "28",
+  "strumDown": false,
+  "vol": "75",
+  "reverbAmt": "45",
+  "transpose": "0",
+  "velCurve": "normal",
+  "sfFollow": true
+}
