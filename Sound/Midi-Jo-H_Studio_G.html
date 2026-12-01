@@ -1,0 +1,2481 @@
+<!doctype html>
+<html lang="de" data-theme="abyss">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midi-Jo-H Studio – BLE, WLAN, Serial &amp; Web-MIDI</title>
+<style>
+:root{
+  --bg:#0f2238; --bg2:#10263e; --card:rgba(24,55,87,.56); --card2:rgba(13,30,49,.75); --line:#2b4f75;
+  --text:#e9eff5; --muted:#9db3c9; --accent:#dca94a; --accent-fg:#241804;
+  --signal:#ff6a57; --ok:#6fd1a4; --warn:#f0b84a; --info:#38bdf8;
+  --string:rgba(220,169,74,.32); --string-c:rgba(220,169,74,.75);
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-theme="amber"]{
+  --bg:#14100c; --bg2:#1d1610; --card:rgba(42,31,22,.66); --card2:rgba(24,18,12,.82); --line:#4d3927;
+  --text:#f5eadc; --muted:#b89f84; --accent:#e89b3c; --accent-fg:#241302;
+  --signal:#ff5947; --ok:#78c98e; --warn:#fbbf24; --info:#fb923c;
+  --string:rgba(232,155,60,.26); --string-c:rgba(232,155,60,.75);
+}
+[data-theme="light"]{
+  --bg:#f3f5f8; --bg2:#e6ebf2; --card:#ffffff; --card2:#eef2f7; --line:#c8d3e0;
+  --text:#182433; --muted:#52657a; --accent:#b87d19; --accent-fg:#ffffff;
+  --signal:#d94432; --ok:#1e8e5a; --warn:#b45309; --info:#0284c7;
+  --string:rgba(24,36,51,.18); --string-c:rgba(184,125,25,.65);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.45;transition:background .2s,color .2s;overflow-x:hidden}
+body{min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:min(1440px,100%);margin:0 auto;padding:16px 18px 28px}
+
+/* Header & Toolbar */
+header{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between}
+.brand{min-width:220px}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(1.5rem,3vw,2.2rem);margin:0;letter-spacing:-.01em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.86rem}
+
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:760px){.toolbar{justify-content:flex-start}}
+
+.status{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.85rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#6b7f94;flex:none}
+.status.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.status.busy .dot{background:var(--warn)}
+.status.err .dot{background:var(--signal)}
+
+.leds{display:inline-flex;align-items:center;gap:10px;padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-family:var(--mono);font-size:.74rem;color:var(--muted);flex-wrap:wrap}
+.led-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.led{width:8px;height:8px;border-radius:50%;background:rgba(148,163,184,.28);border:1px solid rgba(128,128,128,.3);transition:transform .07s,box-shadow .07s,background .07s}
+.led.rx{background:var(--ok);box-shadow:0 0 10px var(--ok);transform:scale(1.2)}
+.led.tx{background:var(--info);box-shadow:0 0 10px var(--info);transform:scale(1.2)}
+.led.mi{background:#c084fc;box-shadow:0 0 10px #c084fc;transform:scale(1.2)}
+.led.mo{background:var(--accent);box-shadow:0 0 10px var(--accent);transform:scale(1.2)}
+
+/* Buttons & Inputs */
+button,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--accent);color:var(--accent-fg);border:1px solid transparent;border-radius:9px;padding:8px 13px;font-weight:600;cursor:pointer;white-space:nowrap;line-height:1.25;min-height:36px;transition:filter .15s,transform .08s}
+.btn:hover:not(:disabled){filter:brightness(1.08)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover:not(:disabled){border-color:var(--muted)}
+.btn.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.danger{border-color:rgba(255,106,87,.55);color:var(--signal)}
+.btn.sm{padding:6px 10px;font-size:.82rem;border-radius:8px;min-height:32px}
+.btn[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Bühne */
+.stage{position:relative;margin-top:14px;border-radius:16px;background:linear-gradient(180deg,var(--bg2),var(--bg));border:1px solid var(--line);overflow:hidden}
+canvas{display:block;width:100%;height:clamp(250px,38vh,380px);touch-action:none;cursor:pointer}
+.stage:fullscreen{border-radius:0;display:flex;flex-direction:column}
+.stage:fullscreen canvas{height:100vh;flex:1}
+
+.hud-top{position:absolute;left:14px;right:14px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;pointer-events:none;z-index:3}
+.hud-top > *{pointer-events:auto}
+.pill-group{display:flex;gap:6px;flex-wrap:wrap;background:rgba(15,34,56,.82);backdrop-filter:blur(6px);padding:4px;border-radius:10px;border:1px solid var(--line);max-width:100%}
+[data-theme="light"] .pill-group{background:rgba(255,255,255,.9)}
+.pill-group select{border:0;background:transparent;padding:4px 8px;font-size:.82rem;cursor:pointer;width:auto;min-height:28px}
+
+.hud-bottom{position:absolute;left:16px;right:16px;bottom:96px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;pointer-events:none;z-index:2}
+.now .n{font-family:var(--serif);font-weight:700;font-size:clamp(2rem,5vw,3.4rem);line-height:1;color:var(--text)}
+.now .d{color:var(--muted);font-size:.84rem;min-height:1.2em;margin-top:3px;background:rgba(15,34,56,.65);padding:2px 8px;border-radius:6px;display:inline-block}
+[data-theme="light"] .now .d{background:rgba(255,255,255,.8)}
+.active-notes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.badge{background:var(--accent);color:var(--accent-fg);font-weight:600;font-size:.78rem;padding:3px 9px;border-radius:999px}
+
+/* 10 WLAN-Laserstrahlen */
+#beams{display:grid;grid-template-columns:repeat(10,1fr);gap:0;height:84px;border-top:1px solid var(--line);background:var(--card2)}
+.beam{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;color:var(--muted);font-size:.75rem;border-right:1px solid rgba(128,128,128,.16);overflow:hidden}
+.beam:last-child{border-right:0}
+.beam::before{content:"";position:absolute;top:0;bottom:24px;width:2px;background:linear-gradient(var(--signal),transparent);opacity:.45;transition:opacity .45s,width .45s,box-shadow .45s}
+.beam.hit::before{opacity:1;width:5px;box-shadow:0 0 18px 4px var(--signal);transition:none}
+.beam b{position:relative;z-index:1;font-weight:600;color:var(--text)}
+.beam.hit b{color:var(--signal)}
+
+/* Visualizer Pads & Piano */
+.vis-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.vis-title-group{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.vis-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:.8rem;font-family:var(--mono);color:var(--muted)}
+.pads-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+@media (min-width:960px){.pads-grid{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media (max-width:480px){.pads-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pad-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:9px;border:1px solid var(--line);background:var(--card2);cursor:pointer;user-select:none;transition:transform .07s,border-color .1s,background .1s}
+.pad-btn span:first-child{font-size:.68rem;font-family:var(--mono);color:var(--muted)}
+.pad-btn strong{font-size:.86rem}
+.pad-btn span:last-child{font-size:.66rem;font-family:var(--mono);color:var(--muted)}
+.pad-btn.active{border-color:var(--accent);background:var(--accent);color:var(--accent-fg);transform:scale(1.03)}
+.pad-btn.active span{color:var(--accent-fg)}
+
+.piano-wrap{overflow-x:auto;padding-bottom:4px}
+.piano{position:relative;display:flex;height:88px;min-width:560px;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none}
+.p-white{flex:1;height:100%;background:linear-gradient(180deg,#f8fafc,#e2e8f0);color:#0f172a;border-right:1px solid #94a3b8;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:.68rem;font-family:var(--mono);cursor:pointer}
+.p-white:last-child{border-right:0}
+.p-white.active{background:var(--accent);color:var(--accent-fg)}
+.p-black{position:absolute;top:0;height:58%;background:linear-gradient(180deg,#1e293b,#090d16);color:#cbd5e1;border:1px solid #334155;border-radius:0 0 6px 6px;z-index:2;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:.62rem;font-family:var(--mono);cursor:pointer}
+.p-black.active{background:var(--signal);color:#fff}
+
+/* Haupt-Panel: Großzügige Spaltenbreite verhindert Überlappen */
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:16px;margin-top:16px;align-items:start}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card);min-width:0}
+.box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.box-head-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.box h2{font-family:var(--serif);font-size:1.08rem;margin:0;font-weight:600}
+.collapse-btn{background:var(--card2);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:.85rem;line-height:1.2;cursor:pointer;min-height:28px;min-width:28px}
+.collapse-btn:hover{color:var(--text);border-color:var(--muted)}
+.box.collapsed > *:not(.box-head){display:none!important}
+.box.collapsed .box-head{margin-bottom:0}
+
+label{display:block;color:var(--muted);font-size:.82rem;margin:10px 0 4px}
+
+/* Flex-Zeilen mit sauberem Umbruch statt Überlappen */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > div{flex:1 1 140px;min-width:0}
+.row > input[type=text],
+.row > input[type=number],
+.row > select{flex:1 1 140px;min-width:110px}
+.row > .btn{flex:0 1 auto}
+.row.grow-btns > .btn{flex:1 1 110px}
+
+select,input[type=number],input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.88rem;min-height:36px}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;margin:2px 0}
+.val-tag{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;float:right;margin-left:8px}
+.val-inline{min-width:3.4rem;text-align:center;font-family:var(--mono);font-size:.82rem;font-variant-numeric:tabular-nums;padding:4px 6px;border-radius:6px;background:var(--card2);border:1px solid var(--line)}
+
+.file{width:100%;color:var(--muted);font-size:.82rem;flex:1 1 180px;min-width:0}
+.file::file-selector-button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-right:8px;cursor:pointer;font:inherit}
+.dropzone{border:1px dashed var(--line);border-radius:10px;padding:9px 10px;text-align:center;font-size:.81rem;color:var(--muted);background:var(--card2);cursor:pointer;margin-top:8px}
+.dropzone.drag{border-color:var(--accent);color:var(--text)}
+.sfinfo{color:var(--muted);font-size:.8rem;margin:6px 0;word-break:break-word}
+
+.check{display:flex;align-items:center;gap:8px;margin-top:9px;color:var(--text);font-size:.85rem;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:0;flex:0 0 auto}
+
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:12px}
+.stat-card{padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid rgba(128,128,128,.16);min-width:0}
+.stat-card b{display:block;font-family:var(--serif);font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-card span{color:var(--muted);font-size:.76rem}
+
+.log{list-style:none;margin:0;padding:0;max-height:280px;overflow:auto;font-size:.81rem;font-family:var(--mono)}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.18)}
+.log li:last-child{border:0}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.log .on{color:var(--accent);font-weight:600}
+.log .txt{color:var(--warn)}
+.log .err{color:var(--signal)}
+
+.chord-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.chord-btn{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 6px;font-weight:600;cursor:pointer;font-size:.82rem;text-align:center;min-height:34px}
+.chord-btn:hover{border-color:var(--accent)}
+.chord-btn.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+
+.loop-badge{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.loop-badge.rec{border-color:var(--signal);color:var(--signal);font-weight:700}
+.loop-badge.play{border-color:var(--ok);color:var(--ok);font-weight:700}
+
+.msg{margin-top:12px;padding:10px 14px;border-radius:11px;border:1px solid var(--signal);color:var(--text);background:rgba(255,106,87,.14);font-size:.88rem}
+.msg[hidden]{display:none}
+.help-box{margin-top:16px}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:10px;font-size:.82rem;color:var(--muted)}
+.help-card{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.help-card code{display:block;margin-top:6px;padding:5px 8px;border-radius:6px;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:.78rem;overflow-x:auto}
+
+footer{margin-top:auto;padding:18px;color:var(--muted);font-size:.82rem;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Midi-Jo-H Studio</h1>
+      <p class="sub">Bluetooth-MIDI, WLAN-WebSocket, USB-Serial &amp; Web-MIDI</p>
+    </div>
+    <div class="toolbar">
+      <div class="leds" aria-label="Aktivitäts-LEDs">
+        <span class="led-item" title="Serial RX"><i class="led" id="ledSerRx"></i>SER RX</span>
+        <span class="led-item" title="Serial TX"><i class="led" id="ledSerTx"></i>SER TX</span>
+        <span class="led-item" title="MIDI In"><i class="led" id="ledMidiIn"></i>MIDI IN</span>
+        <span class="led-item" title="MIDI Out"><i class="led" id="ledMidiOut"></i>MIDI OUT</span>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Bereit</span></div>
+      <button class="btn sm" id="connectBtn">BLE-Harfe verbinden</button>
+      <button class="btn ghost sm" id="reconnectBtn" hidden>Erneut verbinden</button>
+      <button class="btn ghost sm" id="disconnectBtn" hidden>Trennen</button>
+      <button class="btn ghost sm" id="usbMidiBtn" title="USB- oder virtuelle MIDI-Ports (z. B. ALSA / Qsynth / loopMIDI) aktivieren">Web-MIDI</button>
+      <button class="btn ghost sm danger" id="panicBtn" title="Alle hängenden Töne sofort stoppen (Esc)">Stopp / Panic</button>
+      <button class="btn ghost sm" id="collapseAllBtn">Alle zu</button>
+      <button class="btn ghost sm" id="expandAllBtn">Alle auf</button>
+      <select id="themeSel" aria-label="Farbschema" style="width:auto;min-height:32px;padding:4px 10px;font-size:.83rem">
+        <option value="abyss">Tiefsee</option>
+        <option value="amber">Bernstein</option>
+        <option value="light">Hell</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <!-- Visuelle Bühne -->
+  <section class="stage" id="stage" aria-label="Tonfeld">
+    <canvas id="cv" aria-label="Jeder Strahl steht für einen Ton. Tippen oder Ziehen spielt Töne."></canvas>
+    <div class="hud-top">
+      <div class="pill-group">
+        <select id="rangeSel" aria-label="Tonbereich">
+          <option value="36,96">C2 – C7 (Voll)</option>
+          <option value="48,84" selected>C3 – C6 (Harfe)</option>
+          <option value="48,96">C3 – C7</option>
+          <option value="24,108">C1 – C8 (Piano)</option>
+        </select>
+        <select id="scaleSel" aria-label="Skalenfilter">
+          <option value="all">Alle Töne (Chromatisch)</option>
+          <option value="dkurd">D-Moll Kurd (D E F G A Bb C)</option>
+          <option value="cmaj">C-Dur / A-Moll (Weiße Tasten)</option>
+          <option value="penta">C-Dur Pentatonik</option>
+        </select>
+      </div>
+      <div class="pill-group">
+        <button class="btn ghost sm" id="fsBtn" style="border:0;min-height:28px">Vollbild</button>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="now">
+        <div class="n" id="nowNote">–</div>
+        <div class="d" id="nowInfo">Tippe ins Feld, nutze A–L oder verbinde BLE / WLAN / Serial / MIDI</div>
+      </div>
+      <div class="active-notes" id="activeBadges"></div>
+    </div>
+    <div id="beams" aria-label="Zehn WLAN-Saiten"></div>
+  </section>
+
+  <!-- Interaktive Pads & Klaviatur -->
+  <div class="box" style="margin-top:16px">
+    <div class="vis-bar">
+      <div class="vis-title-group">
+        <h2 style="font-family:var(--serif);font-size:1.06rem;margin:0">Handpan-Zonen &amp; Klaviatur</h2>
+        <select id="scalePresetSelect" aria-label="Handpan-Skala" style="width:auto;min-height:32px;padding:4px 10px;font-size:.82rem">
+          <option value="amoll" selected>A-Moll (ESP32 Standard)</option>
+          <option value="dmoll">D-Moll / Kurd (D3–D5)</option>
+          <option value="pygmy">F Pygmy (D3–D5)</option>
+          <option value="hijaz">D Hijaz (D3–D5)</option>
+        </select>
+      </div>
+      <div class="vis-meta">
+        <span>Note: <b id="visLastNote">--</b></span>
+        <span>Vel: <b id="visLastVel">--</b></span>
+        <span>CC: <b id="visLastCc">--</b></span>
+        <span>Sustain: <b id="visSustain">AUS</b></span>
+        <span>Bend: <b id="visBend">0</b></span>
+      </div>
+    </div>
+    <div id="handpanPadsGrid" class="pads-grid"></div>
+    <div class="piano-wrap">
+      <div id="pianoKeyboard" class="piano"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <!-- 1. Klang & SoundFont (.sf2) -->
+    <div class="box">
+      <div class="box-head"><h2>Klang &amp; SoundFont (.sf2)</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true">–</button></div></div>
+      <label class="check"><input type="checkbox" id="synthEnabled" checked> Browser-Synthesizer aktiv</label>
+
+      <label for="sound">Klangerzeuger</label>
+      <select id="sound">
+        <option value="harp">Konzertharfe (Synthese)</option>
+        <option value="handpan">Handpan / D-Kurd</option>
+        <option value="bell">Klangschale / Glocke</option>
+        <option value="marimba">Marimba</option>
+        <option value="organ">Warme Orgel</option>
+        <option value="warmpad">Warm Ambient Pad</option>
+        <option value="epiano">E-Piano Bell</option>
+        <option value="sf2" disabled>SoundFont (.sf2)</option>
+      </select>
+
+      <label for="sfFile">SoundFont laden (.sf2 – wird lokal gemerkt)</label>
+      <div class="row">
+        <input type="file" id="sfFile" class="file" accept=".sf2,.sf3" multiple>
+        <button class="btn ghost sm" id="sfClearBtn" hidden title="Gespeicherten SoundFont entfernen">×</button>
+      </div>
+      <div id="sfDropZone" class="dropzone">📂 .sf2 hier ablegen oder klicken</div>
+      <div class="sfinfo" id="sfInfo">Keine Datei geladen</div>
+
+      <div class="row" id="sfMultiRow" hidden>
+        <select id="sfFileSelect" aria-label="Geladene SoundFont-Datei"></select>
+        <button type="button" class="btn ghost sm" id="sfRemoveBtn" title="Aktive SoundFont entladen">🗑</button>
+      </div>
+
+      <select id="sfPreset" disabled aria-label="SoundFont-Instrument" style="margin-top:6px"></select>
+      <label class="check"><input type="checkbox" id="sfFollow" checked> Program-Change / Bank-Select folgen (Ch.10 = Drums)</label>
+
+      <label for="maxDur">Max. Tondauer / Ausklang <span class="val-tag" id="maxDurVal">4,5 s</span></label>
+      <input type="range" id="maxDur" min="0.5" max="15" step="0.5" value="4.5">
+      <label class="check"><input type="checkbox" id="ignoreNoteOff" checked> Kurze Note-Offs ausklingen lassen (Harfen-Modus)</label>
+
+      <label for="vol">Lautstärke <span class="val-tag" id="volVal">75 %</span></label>
+      <input type="range" id="vol" min="0" max="100" value="75">
+
+      <label for="reverbAmt">Raumhall <span class="val-tag" id="revVal">45 %</span></label>
+      <input type="range" id="reverbAmt" min="0" max="100" value="45">
+
+      <label for="delayMix">Stereo-Delay (Echo) <span class="val-tag" id="delayMixVal">22 %</span></label>
+      <input type="range" id="delayMix" min="0" max="100" value="22">
+
+      <div class="row">
+        <div>
+          <label for="delayTime">Echo-Zeit <span class="val-tag" id="delayTimeVal">340 ms</span></label>
+          <input type="range" id="delayTime" min="80" max="900" step="10" value="340">
+        </div>
+        <div>
+          <label for="delayFb">Rückwurf <span class="val-tag" id="delayFbVal">38 %</span></label>
+          <input type="range" id="delayFb" min="0" max="80" step="2" value="38">
+        </div>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:12px">
+        <button class="btn ghost sm" id="testBtn">Klangtest (Arpeggio)</button>
+        <button class="btn ghost sm" id="sustainBtn">Haltepedal: Aus</button>
+      </div>
+    </div>
+
+    <!-- 2. WLAN-Harfe (WebSocket) & ESP32-Steuerung -->
+    <div class="box">
+      <div class="box-head">
+        <h2>WLAN-Harfe (WebSocket)</h2>
+        <div class="box-head-right"><span class="loop-badge" id="wsBadge">Getrennt</span><button type="button" class="collapse-btn" aria-expanded="true">–</button></div>
+      </div>
+      <label for="wsHost">Adresse der Harfe (IP / Hostname)</label>
+      <div class="row">
+        <input type="text" id="wsHost" placeholder="192.168.4.1">
+        <button type="button" class="btn sm" id="wsConnectBtn">WLAN An</button>
+        <button type="button" class="btn ghost sm" id="wsDisconnectBtn" disabled>Aus</button>
+      </div>
+      <div class="sfinfo" id="wsInfo">Firmware: –</div>
+
+      <label>Spielart (ESP32)</label>
+      <div class="row grow-btns">
+        <button type="button" class="btn ghost sm" data-wscmd="Sound1">Einzelton</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Sound2">Akkord</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Sound3">Power</button>
+        <button type="button" class="btn ghost sm" id="wsAccBtn" data-wscmd="Accord">Akkord-Typ</button>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:6px">
+        <button type="button" class="btn ghost sm" data-wstoggle="moll" data-wscmd="Moll">Moll</button>
+        <button type="button" class="btn ghost sm" data-wstoggle="dis" data-wscmd="Dis1" data-wscmd0="Dis0">Halbton</button>
+        <button type="button" class="btn ghost sm" data-wstoggle="ring" data-wscmd="Ring">Ausklingen</button>
+        <button type="button" class="btn ghost sm" data-wstoggle="veldyn" data-wscmd="VelDyn">Dynamik</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="wsTon">Tonart</label>
+          <select id="wsTon"></select>
+        </div>
+        <div>
+          <label for="wsCh">MIDI-Kanal</label>
+          <select id="wsCh"></select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="wsInst">Instrument (0–127)</label>
+          <div class="row">
+            <input type="number" id="wsInst" min="0" max="127" value="0" style="min-width:70px">
+            <button type="button" class="btn ghost sm" id="wsInstBtn">Setzen</button>
+          </div>
+        </div>
+        <div>
+          <label>Transponieren</label>
+          <div class="row">
+            <button type="button" class="btn ghost sm" data-wscmd="Trans-">−</button>
+            <span class="val-inline" id="wsTransVal">0</span>
+            <button type="button" class="btn ghost sm" data-wscmd="Trans+">+</button>
+            <button type="button" class="btn ghost sm" data-wscmd="Trans0">0</button>
+          </div>
+        </div>
+      </div>
+
+      <label for="wsVel">Anschlag <span class="val-tag" id="wsVelVal">127</span></label>
+      <input type="range" id="wsVel" min="1" max="127" value="127">
+
+      <label for="wsStrum">Akkord-Abstand <span class="val-tag" id="wsStrumVal">25</span></label>
+      <input type="range" id="wsStrum" min="0" max="200" value="25">
+
+      <label for="wsBpm">Tempo <span class="val-tag" id="wsBpmVal">120</span></label>
+      <input type="range" id="wsBpm" min="30" max="240" value="120">
+
+      <div class="row">
+        <div>
+          <label for="wsZd">Zonenbreite <span class="val-tag" id="wsZdVal">2.0</span></label>
+          <input type="range" id="wsZd" min="1" max="9" step="0.1" value="2">
+        </div>
+        <div>
+          <label for="wsAb">Abstand (mm) <span class="val-tag" id="wsAbVal">50</span></label>
+          <input type="range" id="wsAb" min="0" max="400" value="50">
+        </div>
+      </div>
+
+      <label>Rhythmus, Melodie &amp; Haltezeit</label>
+      <div class="row grow-btns">
+        <button type="button" class="btn ghost sm" data-wstoggle="metro" data-wscmd="Metro">Metronom</button>
+        <button type="button" class="btn ghost sm" data-wstoggle="grove" data-wscmd="Grove">Groove</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Melodie">Melodie</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Melo2">Melo 2</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Learn">Lernen</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="btn ghost sm" data-wscmd="Ped-">Ped −</button>
+        <span class="val-inline" id="wsHoldVal">–</span>
+        <button type="button" class="btn ghost sm" data-wscmd="Ped+">Ped +</button>
+        <button type="button" class="btn ghost sm" data-wscmd="PedT">Töne aus</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Stop">Stopp</button>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" data-wscmd="Save">Speichern</button>
+        <button type="button" class="btn ghost sm" data-wscmd="Load">Laden</button>
+        <button type="button" class="btn ghost sm" id="wsStatusBtn">Status</button>
+        <button type="button" class="btn ghost sm" id="wsModeBtn">Modus</button>
+        <button type="button" class="btn ghost sm danger" id="wsDefBtn">Werk</button>
+        <button type="button" class="btn ghost sm danger" id="wsResetBtn">Neustart</button>
+      </div>
+
+      <form id="wsCmdForm" class="row" style="margin-top:8px" autocomplete="off">
+        <input type="text" id="wsCmdInput" placeholder="Befehl an Harfe, z. B. Ton3 oder Help">
+        <button type="submit" class="btn sm">Senden</button>
+      </form>
+    </div>
+
+    <!-- 3. USB-Serial Bridge & Web-MIDI Routing -->
+    <div class="box">
+      <div class="box-head">
+        <h2>USB-Serial &amp; MIDI-Routing</h2>
+        <div class="box-head-right"><span class="loop-badge" id="serBadge">Getrennt</span><button type="button" class="collapse-btn" aria-expanded="true">–</button></div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="baudSel">Baudrate (Serial)</label>
+          <select id="baudSel">
+            <option value="115200" selected>115200 (ESP32)</option>
+            <option value="31250">31250 (MIDI)</option>
+            <option value="57600">57600</option>
+            <option value="38400">38400</option>
+            <option value="9600">9600</option>
+          </select>
+        </div>
+        <div>
+          <label for="parserSel">Stream-Parser</label>
+          <select id="parserSel">
+            <option value="smart" selected>Smart MIDI + Text-Filter</option>
+            <option value="raw">Raw MIDI Byte-Stream</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:8px">
+        <button type="button" class="btn sm" id="serConnectBtn">USB Serial verbinden</button>
+        <button type="button" class="btn ghost sm" id="serDisconnectBtn" disabled>Trennen</button>
+      </div>
+      <label class="check"><input type="checkbox" id="serBidir" checked> Bidirektional: MIDI-In / UI auch an Serial TX senden</label>
+
+      <label for="midiInSel">Web-MIDI Eingang</label>
+      <select id="midiInSel" disabled>
+        <option value="">Klicke oben auf „Web-MIDI“ zum Scannen</option>
+      </select>
+
+      <label for="midiOutSel">Web-MIDI Ausgang (Qsynth / ALSA / loopMIDI)</label>
+      <select id="midiOutSel" disabled>
+        <option value="">Klicke oben auf „Web-MIDI“ zum Scannen</option>
+      </select>
+
+      <div class="row">
+        <div>
+          <label for="chForceSel">Kanal-Routing</label>
+          <select id="chForceSel">
+            <option value="orig" selected>Original-Kanal</option>
+            <option value="1">Kanal 1</option>
+            <option value="2">Kanal 2</option>
+            <option value="3">Kanal 3</option>
+            <option value="10">Kanal 10 (Drums)</option>
+          </select>
+        </div>
+        <div>
+          <label for="gmProgSel">GM Program senden</label>
+          <select id="gmProgSel">
+            <option value="">-- wählen --</option>
+            <option value="0">1: Piano</option>
+            <option value="11">12: Vibraphone</option>
+            <option value="12">13: Marimba</option>
+            <option value="46">47: Harp</option>
+            <option value="88">89: Warm Pad</option>
+            <option value="114">115: Steel Drums</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="transpose">Transponieren (Halbtöne)</label>
+          <input type="number" id="transpose" min="-24" max="24" value="0">
+        </div>
+        <div>
+          <label for="velCurve">Anschlagdynamik</label>
+          <select id="velCurve">
+            <option value="normal" selected>Natürlich</option>
+            <option value="soft">Weich</option>
+            <option value="fixed">Fest (100)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card"><b id="sNotes">0</b><span>Töne gespielt</span></div>
+        <div class="stat-card"><b id="sVel">–</b><span>Stärke / Kanal</span></div>
+        <div class="stat-card"><b id="sSerRx">0 B / 0</b><span>Serial Bytes / MIDI</span></div>
+        <div class="stat-card"><b id="sBend">0 ct</b><span>Pitch-Bend</span></div>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:10px">
+        <button class="btn ghost sm" id="exportCfgBtn">Setup speichern</button>
+        <button class="btn ghost sm" id="importCfgBtn">Setup laden</button>
+        <input type="file" id="cfgFile" accept=".json" hidden>
+      </div>
+    </div>
+
+    <!-- 4. Akkorde, Zupfen & Bordun -->
+    <div class="box">
+      <div class="box-head"><h2>Akkorde &amp; Begleitung</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true">–</button></div></div>
+      <div class="row">
+        <div>
+          <label for="chordMode">Spielmodus</label>
+          <select id="chordMode">
+            <option value="single" selected>Einzelton (Harfe / Handpan)</option>
+            <option value="chord">Ein-Finger-Akkord</option>
+            <option value="power">Quinte / Oktave</option>
+          </select>
+        </div>
+        <div>
+          <label for="chordStyle">Akkordform</label>
+          <select id="chordStyle">
+            <option value="triad" selected>Dreiklang</option>
+            <option value="sus2">Sus2</option>
+            <option value="sus4">Sus4</option>
+            <option value="add9">Add9</option>
+            <option value="six">6</option>
+            <option value="maj7">Maj7 / Min7</option>
+            <option value="dom7">7</option>
+            <option value="nine">9</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="strumMs">Zupf-Verzögerung (Strumming) <span class="val-tag" id="strumVal">28 ms</span></label>
+      <input type="range" id="strumMs" min="0" max="120" step="4" value="28">
+      <label class="check"><input type="checkbox" id="strumDown"> Von hoch nach tief zupfen (Abwärts)</label>
+
+      <label>Schnell-Akkorde</label>
+      <div class="chord-bar" id="chordBar">
+        <button type="button" class="chord-btn" data-root="62" data-qual="m">Dm</button>
+        <button type="button" class="chord-btn" data-root="58" data-qual="M">Bb</button>
+        <button type="button" class="chord-btn" data-root="65" data-qual="M">F</button>
+        <button type="button" class="chord-btn" data-root="60" data-qual="M">C</button>
+        <button type="button" class="chord-btn" data-root="62" data-qual="M">D</button>
+        <button type="button" class="chord-btn" data-root="64" data-qual="m">Em</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="m">Gm</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="m">Am</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="M">A</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="M">G</button>
+        <button type="button" class="chord-btn" data-root="62" data-qual="m7">Dm7</button>
+        <button type="button" class="chord-btn" data-root="58" data-qual="maj7">Bbmaj7</button>
+        <button type="button" class="chord-btn" data-root="65" data-qual="maj7">Fmaj7</button>
+        <button type="button" class="chord-btn" data-root="60" data-qual="7">C7</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="7">A7</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="7">G7</button>
+      </div>
+
+      <div class="row grow-btns" style="margin-top:12px">
+        <button type="button" class="btn ghost sm" id="droneBtn">Bordun (D2): Aus</button>
+        <button type="button" class="btn ghost sm" id="releaseChordsBtn">Akkorde stoppen</button>
+      </div>
+    </div>
+
+    <!-- 5. Live-Looper & MIDI-Datei-Folge -->
+    <div class="box">
+      <div class="box-head">
+        <h2>Looper &amp; MIDI-Folge</h2>
+        <div class="box-head-right"><span class="loop-badge" id="loopState">Bereit</span><button type="button" class="collapse-btn" aria-expanded="true">–</button></div>
+      </div>
+      <div class="row grow-btns">
+        <button type="button" class="btn sm" id="loopRecBtn">Aufnahme</button>
+        <button type="button" class="btn ghost sm" id="loopPlayBtn" disabled>Wiedergabe</button>
+        <button type="button" class="btn ghost sm danger" id="loopClearBtn" disabled>Löschen</button>
+      </div>
+      <label class="check"><input type="checkbox" id="loopOverdub" checked> Overdub (Schichten aufnehmen)</label>
+      <div class="sfinfo" id="loopInfo">Keine Schleife aufgenommen (0 Ereignisse)</div>
+      <div class="row grow-btns">
+        <button type="button" class="btn ghost sm" id="loopExportBtn" disabled>Loop speichern</button>
+        <button type="button" class="btn ghost sm" id="loopImportBtn">Loop laden</button>
+        <input type="file" id="loopFile" accept=".json" hidden>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <div class="box-head" style="margin-bottom:6px">
+        <h2 style="font-size:.96rem">MIDI-Datei bei jedem Ton</h2>
+        <span class="loop-badge" id="midSeqBadge">Aus</span>
+      </div>
+      <div class="row">
+        <input type="file" id="midSeqFile" class="file" accept=".mid,.midi">
+        <button type="button" class="btn ghost sm" id="midSeqClearBtn" hidden>×</button>
+      </div>
+      <div class="sfinfo" id="midSeqInfo">Keine MIDI-Datei geladen</div>
+      <label class="check"><input type="checkbox" id="midSeqActive"> Jeden Ton durch MIDI-Noten ersetzen</label>
+      <div class="row">
+        <div>
+          <label for="midSeqStepMode">Fortschritt</label>
+          <select id="midSeqStepMode">
+            <option value="trigger" selected>Bei Note-On</option>
+            <option value="pair">Bei Note-On &amp; Note-Off</option>
+          </select>
+        </div>
+        <div>
+          <label for="midSeqLoop">Ende</label>
+          <select id="midSeqLoop">
+            <option value="loop" selected>Loop</option>
+            <option value="clamp">Letzter Ton</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:space-between">
+        <button type="button" class="btn ghost sm" id="midSeqResetBtn" disabled>Auf Ton 1</button>
+        <span class="sfinfo" id="midSeqPosInfo" style="margin:0">Ton 0 / 0</span>
+      </div>
+    </div>
+
+    <!-- 6. MIDI- & Serial-Verlauf -->
+    <div class="box">
+      <div class="box-head">
+        <h2>Verlauf &amp; Monitor</h2>
+        <div class="box-head-right">
+          <select id="logFilterSel" aria-label="Log-Filter" style="width:auto;min-height:30px;padding:3px 8px;font-size:.78rem">
+            <option value="all" selected>Alle</option>
+            <option value="midi">MIDI</option>
+            <option value="text">ESP32 Text</option>
+            <option value="tx">TX / Out</option>
+            <option value="err">Fehler</option>
+          </select>
+          <button class="btn ghost sm" id="pauseLogBtn">Pause</button>
+          <button class="btn ghost sm" id="exportLogBtn">Export</button>
+          <button class="btn ghost sm" id="clearLogBtn">Leeren</button>
+          <button type="button" class="collapse-btn" aria-expanded="true">–</button>
+        </div>
+      </div>
+      <ul class="log" id="log"><li><span>Bereit – warte auf BLE, WLAN, Serial oder MIDI</span></li></ul>
+    </div>
+  </div>
+
+  <!-- Linux-Hilfe -->
+  <div class="box help-box">
+    <div class="box-head" id="linuxHelpHead" style="margin-bottom:0;cursor:pointer">
+      <h2>Linux-Hinweis (Chrome/Chromium, dialout, Qsynth &amp; virMIDI)</h2>
+      <div class="box-head-right"><button type="button" class="collapse-btn" id="linuxHelpBtn" aria-expanded="false">+</button></div>
+    </div>
+    <div class="help-grid" id="linuxHelpGrid" hidden>
+      <div class="help-card"><b>1. Browser</b><br>Web Bluetooth &amp; Web Serial funktionieren unter Linux in Chrome, Chromium, Brave oder Edge.<code>chrome://bluetooth-internals</code></div>
+      <div class="help-card"><b>2. USB-Rechte (/dev/ttyUSB*)</b><br>Benutzer zur Gruppe <code>dialout</code> hinzufügen und neu anmelden:<code>sudo usermod -aG dialout $USER</code></div>
+      <div class="help-card"><b>3. Qsynth &amp; virtueller MIDI-Port</b><br>Qsynth starten oder ALSA virMIDI laden:<code>sudo modprobe snd-virmidi</code></div>
+    </div>
+  </div>
+</div>
+<footer>Midi-Jo-H Studio · Taste <b>Esc</b> stoppt alle Töne sofort (Panic).</footer>
+
+<script>
+"use strict";
+const SERVICE = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
+const CHAR    = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+const NAMES   = ["C","C#","D","D#","E","F","F#","G","G#","A","Bb","H"];
+const noteName = n => {
+  const m = Math.max(0, Math.min(127, Math.round(n)));
+  return NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+};
+const noteFreq = (n, bendCents = 0) => 440 * Math.pow(2, (n - 69 + bendCents / 100) / 12);
+const $ = id => document.getElementById(id);
+
+function pulseLed(id, cls){
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove("rx","tx","mi","mo");
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove(cls), 100);
+}
+
+/* ---------- Tonbereich & Skalen ---------- */
+let LOW = 48, HIGH = 84;
+const SCALES = {
+  all:   null,
+  dkurd: new Set([2, 4, 5, 7, 9, 10, 0]),
+  cmaj:  new Set([0, 2, 4, 5, 7, 9, 11]),
+  penta: new Set([0, 2, 4, 7, 9])
+};
+function inScale(n){
+  const set = SCALES[$("scaleSel").value];
+  return !set || set.has(((n % 12) + 12) % 12);
+}
+
+/* ---------- Web Audio & Synthesizer ---------- */
+let ac = null, master, dry, wet, reverbNode, delayNode, delayFbNode, delayWet, comp;
+let sound = "harp", ccVol = 1, bend = 0, bendRange = 200, sustain = false;
+let rpnMsb = 127, rpnLsb = 127;
+const voices = new Map();
+
+const SOUNDS = {
+  harp:    { p: [["triangle",1,1],["sine",2,.38],["sine",3,.14],["sine",4,.05]], a:.005, d:2.8 },
+  handpan: { p: [["sine",1,1],["sine",2,.48],["sine",3,.28],["triangle",1.003,.15]], a:.008, d:3.2 },
+  bell:    { p: [["sine",1,1],["sine",2.756,.42],["sine",5.404,.22],["sine",8.93,.08]], a:.002, d:4.5 },
+  marimba: { p: [["sine",1,1],["sine",4,.32],["triangle",1,.15]], a:.003, d:.85 },
+  organ:   { p: [["sawtooth",1,.35],["sine",2,.3],["sine",0.5,.25]], a:.035, d:0, lp:1800 },
+  warmpad: { p: [["sawtooth",1,.32],["triangle",1.004,.38],["sine",0.5,.24]], a:.18, d:0, lp:1100 },
+  epiano:  { p: [["triangle",1,1],["sine",3,.22],["sine",2,.16]], a:.008, d:1.9 }
+};
+
+function initAudio(){
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  master = ac.createGain();
+  comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15;
+  dry = ac.createGain(); wet = ac.createGain();
+  reverbNode = ac.createConvolver();
+
+  const len = Math.floor(ac.sampleRate * 2.4), buf = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++){
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+  }
+  reverbNode.buffer = buf;
+
+  delayNode = ac.createDelay(1.5);
+  delayNode.delayTime.value = 0.34;
+  delayFbNode = ac.createGain();
+  delayFbNode.gain.value = 0.38;
+  const delayFilter = ac.createBiquadFilter();
+  delayFilter.type = "lowpass";
+  delayFilter.frequency.value = 2600;
+  delayWet = ac.createGain();
+  delayWet.gain.value = 0.22;
+
+  delayNode.connect(delayFilter);
+  delayFilter.connect(delayFbNode);
+  delayFbNode.connect(delayNode);
+  delayFilter.connect(delayWet);
+
+  master.connect(dry);
+  master.connect(reverbNode);
+  master.connect(delayNode);
+  reverbNode.connect(wet);
+  dry.connect(comp);
+  wet.connect(comp);
+  delayWet.connect(comp);
+  comp.connect(ac.destination);
+
+  setVolume();
+  setReverb();
+  setDelay();
+}
+
+function getMaxDur(){ return parseFloat($("maxDur").value) || 4.5; }
+function updateMaxDurLabel(){
+  $("maxDurVal").textContent = getMaxDur().toFixed(1).replace(".", ",") + " s";
+}
+function setVolume(){
+  const v = +$("vol").value;
+  $("volVal").textContent = v + " %";
+  if (ac) master.gain.setTargetAtTime((v / 100) * ccVol * 0.9, ac.currentTime, 0.015);
+}
+function setReverb(){
+  const r = +$("reverbAmt").value;
+  $("revVal").textContent = r + " %";
+  if (ac){
+    const amt = r / 100;
+    dry.gain.setTargetAtTime(1 - amt * 0.35, ac.currentTime, 0.02);
+    wet.gain.setTargetAtTime(amt * 0.85, ac.currentTime, 0.02);
+  }
+}
+function setDelay(){
+  const mix = +$("delayMix").value, ms = +$("delayTime").value, fb = +$("delayFb").value;
+  $("delayMixVal").textContent = mix + " %";
+  $("delayTimeVal").textContent = ms + " ms";
+  $("delayFbVal").textContent = fb + " %";
+  if (ac && delayNode){
+    const t = ac.currentTime;
+    delayWet.gain.setTargetAtTime((mix / 100) * 0.7, t, 0.02);
+    delayNode.delayTime.setTargetAtTime(ms / 1000, t, 0.02);
+    delayFbNode.gain.setTargetAtTime(Math.min(0.85, fb / 100), t, 0.02);
+  }
+}
+function mapVelocity(v){
+  const mode = $("velCurve").value;
+  if (mode === "fixed") return 100;
+  if (mode === "soft") return Math.round(Math.pow(v / 127, 0.65) * 127);
+  return v;
+}
+function scheduleMaxStop(n, timerId){
+  const v = voices.get(n);
+  if (v && v.maxTimer === timerId){ v.maxTimer = null; stopNote(n, false, true); }
+}
+
+function startNote(n, rawVel, ch = 0){
+  if (!ac || !$("synthEnabled").checked) return;
+  stopNote(n, true, true);
+  const vel = mapVelocity(rawVel);
+  const maxDur = getMaxDur();
+
+  if (sound === "sf2" && sf) { sfNote(n, vel, maxDur, ch); return; }
+
+  const t = ac.currentTime, f = noteFreq(n), S = SOUNDS[sound] || SOUNDS.harp;
+  const amp = Math.pow(vel / 127, 1.25) * 0.42;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(amp, t + S.a);
+
+  if (S.d > 0){
+    const dur = Math.min(maxDur, S.d * (maxDur / 2.8) * Math.pow(2, -(n - 60) / 48));
+    g.gain.exponentialRampToValueAtTime(0.0008, t + S.a + dur);
+  } else {
+    g.gain.setTargetAtTime(amp * 0.72, t + S.a, 0.08);
+  }
+
+  let out = g;
+  if (S.lp){
+    const lp = ac.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = S.lp + vel * 8;
+    g.connect(lp);
+    out = lp;
+  }
+  out.connect(master);
+
+  const oscs = S.p.map(([type, ratio, lvl]) => {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = type; o.frequency.value = f * ratio; o.detune.value = bend; og.gain.value = lvl;
+    o.connect(og); og.connect(g); o.start(t);
+    return o;
+  });
+
+  const timerId = setTimeout(() => scheduleMaxStop(n, timerId), maxDur * 1000);
+  voices.set(n, { g, oscs, held: true, pending: false, rel: Math.min(0.6, maxDur * 0.25), maxTimer: timerId });
+}
+
+function stopNote(n, fast = false, force = false){
+  const v = voices.get(n);
+  if (!v || !ac) return;
+  if (fast){
+    if (v.maxTimer) clearTimeout(v.maxTimer);
+    const t = ac.currentTime;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setValueAtTime(Math.max(v.g.gain.value, 0.0001), t);
+    v.g.gain.setTargetAtTime(0.00001, t, 0.012);
+    v.oscs.forEach(o => { try { o.stop(t + 0.09); } catch(e){} });
+    voices.delete(n);
+    return;
+  }
+  if (!force && sustain){ v.pending = true; v.held = false; return; }
+  if (!force && $("ignoreNoteOff").checked && sound !== "organ" && sound !== "warmpad"){ v.held = false; return; }
+
+  if (v.maxTimer) clearTimeout(v.maxTimer);
+  const t = ac.currentTime;
+  const tc = Math.max(0.06, Math.min(getMaxDur(), Math.max(0.18, v.rel || 0.35)) / 3.2);
+  v.g.gain.cancelScheduledValues(t);
+  v.g.gain.setValueAtTime(Math.max(v.g.gain.value, 0.0001), t);
+  v.g.gain.setTargetAtTime(0.00001, t, tc);
+  v.oscs.forEach(o => { try { o.stop(t + tc * 7 + 0.1); } catch(e){} });
+  voices.delete(n);
+}
+
+function stopAll(fast = false){ [...voices.keys()].forEach(n => stopNote(n, fast, true)); }
+function panic(){
+  held.clear(); sustain = false;
+  $("sustainBtn").textContent = "Haltepedal: Aus";
+  $("visSustain").textContent = "AUS";
+  stopAll(true);
+  renderBadges();
+  syncVisualNotes();
+  sendMidiPanicOut();
+  kick();
+}
+function setBend(c){
+  bend = c;
+  voices.forEach(v => v.oscs.forEach(o => { if (o.detune) o.detune.value = bend; }));
+  $("sBend").textContent = Math.round(bend) + " ct";
+  $("visBend").textContent = Math.round(bend);
+}
+function setSustain(on){
+  sustain = on;
+  $("sustainBtn").textContent = "Haltepedal: " + (on ? "Ein" : "Aus");
+  $("visSustain").textContent = on ? "AN" : "AUS";
+  if (!on) voices.forEach((v, n) => { if (v.pending) stopNote(n, false, true); });
+}
+
+/* ---------- SoundFont (.sf2) ---------- */
+let sfList = [], sfActiveIdx = 0, sf = null, sfCur = 0, sfLogged = false;
+const channelBank = new Array(16).fill(0);
+const tc2s = t => Math.pow(2, t / 1200);
+const inR = (r, v) => !r || (v >= r[0] && v <= r[1]);
+
+function parseSf2(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  const id = o => String.fromCharCode(u8[o], u8[o+1], u8[o+2], u8[o+3]);
+  if (buf.byteLength < 12 || id(0) !== "RIFF" || id(8) !== "sfbk") throw new Error("Keine gültige SF2-Datei");
+  const ch = {}; let smpl = null, ifil = 0, o = 12;
+  const end = Math.min(buf.byteLength, 8 + dv.getUint32(4, true));
+  while (o + 8 <= end){
+    const type = id(o), size = dv.getUint32(o + 4, true);
+    if (type === "LIST"){
+      const lt = id(o + 8), le = o + 8 + size; let p = o + 12;
+      while (p + 8 <= le){
+        const cid = id(p), cs = dv.getUint32(p + 4, true);
+        if (lt === "sdta" && cid === "smpl") smpl = { off: p + 8, len: cs };
+        else if (lt === "pdta") ch[cid] = { off: p + 8, len: cs };
+        else if (lt === "INFO" && cid === "ifil") ifil = dv.getUint16(p + 8, true);
+        p += 8 + cs + (cs & 1);
+      }
+    }
+    o += 8 + size + (size & 1);
+  }
+  if (ifil >= 3) throw new Error("SF3 (Ogg-komprimiert) wird nicht unterstützt – bitte SF2 nutzen");
+  if (!smpl || !ch.phdr || !ch.shdr || !ch.pgen || !ch.igen) throw new Error("SF2-Struktur unvollständig");
+
+  const recs = (c, sz, fn) => {
+    const r = [];
+    if (!ch[c]) return r;
+    for (let i = 0; i + sz <= ch[c].len; i += sz) r.push(fn(ch[c].off + i));
+    return r;
+  };
+  const str = p => {
+    let t = "";
+    for (let i = 0; i < 20 && u8[p + i]; i++) t += String.fromCharCode(u8[p + i]);
+    return t.trim();
+  };
+  const bag = c => recs(c, 4, p => ({ g: dv.getUint16(p, true) }));
+  const gen = c => recs(c, 4, p => ({ op: dv.getUint16(p, true), lo: u8[p + 2], hi: u8[p + 3], v: dv.getInt16(p + 2, true) }));
+
+  return {
+    buf, smpl, cache: new Map(),
+    ph: recs("phdr", 38, p => ({ name: str(p), prog: dv.getUint16(p + 20, true), bank: dv.getUint16(p + 22, true), bag: dv.getUint16(p + 24, true) })),
+    pb: bag("pbag"), pg: gen("pgen"),
+    ins: recs("inst", 22, p => ({ bag: dv.getUint16(p + 20, true) })),
+    ib: bag("ibag"), ig: gen("igen"),
+    sh: recs("shdr", 46, p => ({
+      start: dv.getUint32(p + 20, true), end: dv.getUint32(p + 24, true),
+      ls: dv.getUint32(p + 28, true), le: dv.getUint32(p + 32, true),
+      rate: dv.getUint32(p + 36, true), root: u8[p + 40], corr: dv.getInt8(p + 41),
+      link: dv.getUint16(p + 42, true), type: dv.getUint16(p + 44, true)
+    }))
+  };
+}
+
+function zones(b, g, from, to, term){
+  const out = []; let glob = null;
+  for (let i = from; i < to && i + 1 < b.length; i++){
+    const z = {};
+    for (let k = b[i].g; k < b[i + 1].g; k++){
+      const e = g[k];
+      z[e.op] = (e.op === 43 || e.op === 44) ? [e.lo, e.hi] : e.v;
+    }
+    if (z[term] !== undefined) out.push(z);
+    else if (i === from) glob = z;
+  }
+  return out.map(z => Object.assign({}, glob || {}, z));
+}
+
+function sfBuf(i, st, en){
+  const key = i + ":" + st + ":" + en;
+  let b = sf.cache.get(key);
+  if (b) return b;
+  const rate = sf.sh[i].rate, len = en - st;
+  const pcm = new Int16Array(sf.buf, sf.smpl.off + st * 2, len);
+  b = ac.createBuffer(1, len, Math.min(Math.max(rate, 8000), 96000));
+  const d = b.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = pcm[k] / 32768;
+  sf.cache.set(key, b);
+  return b;
+}
+
+function sfNote(n, vel, maxDur, ch = 0){
+  if (!sf || !ac) return;
+  let pIdx = sfCur;
+  if ($("sfFollow").checked && ch === 9){
+    const drumIdx = sf.ph.findIndex((p, k) => k < sf.ph.length - 1 && p.bank === 128);
+    if (drumIdx >= 0) pIdx = drumIdx;
+  }
+  const P = sf.ph[pIdx] || sf.ph[sfCur];
+  if (!P || !sf.ph[pIdx + 1]) return;
+
+  const t = ac.currentTime, vg = ac.createGain();
+  vg.gain.value = Math.pow(vel / 127, 1.2) * 0.85;
+  vg.connect(master);
+
+  const srcs = [];
+  let maxRel = 0;
+
+  for (const p of zones(sf.pb, sf.pg, P.bag, sf.ph[pIdx + 1].bag, 41)){
+    if (!inR(p[43], n) || !inR(p[44], vel)) continue;
+    const I = sf.ins[p[41]];
+    if (!I || !sf.ins[p[41] + 1]) continue;
+
+    for (const z of zones(sf.ib, sf.ig, I.bag, sf.ins[p[41] + 1].bag, 53)){
+      if (!inR(z[43], n) || !inR(z[44], vel)) continue;
+      const s = sf.sh[z[53]];
+      if (!s || (s.type & 0x8000)) continue;
+
+      const lim = Math.floor(sf.smpl.len / 2);
+      const off = k => z[k] || 0;
+      const st = Math.max(0, s.start + off(0) + 32768 * off(4));
+      const en = Math.min(lim, s.end + off(1) + 32768 * off(12));
+      if (en <= st) continue;
+
+      const ls = s.ls + off(2) + 32768 * off(45);
+      const le = s.le + off(3) + 32768 * off(50);
+      const add = k => (z[k] || 0) + (p[k] || 0);
+
+      const zRoot = (z[58] !== undefined && z[58] >= 0) ? z[58] : -1;
+      const root = zRoot >= 0 ? zRoot : (s.root === 255 ? 60 : s.root);
+      const scaleTuning = z[56] !== undefined ? z[56] : 100;
+      const cents = (n - root) * scaleTuning + add(51) * 100 + add(52) + s.corr;
+
+      const gAtk = add(34), gHold = add(35), gDec = add(36), gSus = add(37), gRel = add(38);
+      const atk  = z[34] !== undefined || p[34] !== undefined ? Math.min(tc2s(gAtk), 6) : 0.004;
+      const hold = z[35] !== undefined || p[35] !== undefined ? Math.min(tc2s(gHold), 6) : 0.005;
+      const rawDec = (z[36] !== undefined || p[36] !== undefined) ? tc2s(gDec) : maxDur;
+      const dec  = Math.min(Math.max(rawDec, 0.15), maxDur);
+      const susDb = Math.min(Math.max(gSus, 0), 1000);
+      const rawSus = Math.pow(10, -susDb / 200);
+      const relVal = (z[38] !== undefined || p[38] !== undefined) ? tc2s(gRel) : 0.5;
+      maxRel = Math.max(maxRel, Math.min(Math.max(relVal, 0.25), maxDur));
+
+      const attenDb = Math.max(0, add(48));
+      const a = Math.pow(10, -attenDb / 200);
+
+      const src = ac.createBufferSource();
+      src.buffer = sfBuf(z[53], st, en);
+      src.playbackRate.value = Math.pow(2, cents / 1200);
+      src.detune.value = bend;
+
+      const sampleMode = z[54] || 0;
+      const hasValidLoop = le > ls + 4 && ls >= st && le <= en;
+      const isShortSample = (en - st) / src.buffer.sampleRate < 0.8;
+      const looped = (((sampleMode & 1) !== 0) || isShortSample) && hasValidLoop;
+
+      if (looped){
+        src.loop = true;
+        src.loopStart = (ls - st) / src.buffer.sampleRate;
+        src.loopEnd   = (le - st) / src.buffer.sampleRate;
+      }
+
+      const hasFilter = (z[8] !== undefined || p[8] !== undefined);
+      const fcCents = (z[8] !== undefined ? z[8] : 13500) + (p[8] || 0);
+      const fcHz = hasFilter ? Math.min(20000, Math.max(80, 8.176 * Math.pow(2, fcCents / 1200))) : 20000;
+      const filt = ac.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.value = fcHz;
+      filt.Q.value = Math.pow(10, Math.max(0, add(9)) / 200);
+
+      const pan = ac.createStereoPanner();
+      let panVal = Math.max(-1, Math.min(1, add(17) / 500));
+      if (s.type === 2) panVal = Math.min(panVal, -0.35);
+      if (s.type === 4) panVal = Math.max(panVal,  0.35);
+      pan.pan.value = panVal;
+
+      const zg = ac.createGain();
+      zg.gain.setValueAtTime(0.0001, t);
+      zg.gain.linearRampToValueAtTime(a, t + atk);
+      zg.gain.setValueAtTime(a, t + atk + hold);
+
+      const effectiveDec = (rawSus < 0.05) ? Math.max(dec, maxDur * 0.85) : dec;
+      const targetSus = Math.max(a * rawSus, 0.0002);
+      zg.gain.setTargetAtTime(targetSus, t + atk + hold, Math.max(0.05, effectiveDec / 3.2));
+
+      src.connect(filt); filt.connect(pan); pan.connect(zg); zg.connect(vg);
+      src.start(t);
+      srcs.push(src);
+    }
+  }
+
+  if (!srcs.length){
+    vg.disconnect();
+    if (!sfLogged){ sfLogged = true; logLine("SF2: Kein Sample für Ton " + noteName(n), "err"); }
+    return;
+  }
+
+  const timerId = setTimeout(() => scheduleMaxStop(n, timerId), maxDur * 1000);
+  voices.set(n, { g: vg, oscs: srcs, held: true, pending: false, rel: maxRel, maxTimer: timerId });
+}
+
+function sfFollow(prog, ch = 0){
+  if (!sf || !$("sfFollow").checked) return;
+  const bank = channelBank[ch] || 0;
+  let i = sf.ph.findIndex((p, k) => k < sf.ph.length - 1 && p.bank === bank && p.prog === prog);
+  if (i < 0) i = sf.ph.findIndex((p, k) => k < sf.ph.length - 1 && p.bank === 0 && p.prog === prog);
+  if (i >= 0){ sfCur = i; $("sfPreset").value = i; }
+}
+
+function idbOp(mode, fn){
+  return new Promise((res, rej) => {
+    const req = indexedDB.open("MidiJoH_Store", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("files");
+    req.onsuccess = () => {
+      const tx = req.result.transaction("files", mode);
+      const r = fn(tx.objectStore("files"));
+      tx.oncomplete = () => res(r.result);
+      tx.onerror = () => rej(tx.error);
+    };
+    req.onerror = () => rej(req.error);
+  });
+}
+
+function refreshSfPresetDropdown(){
+  const sel = $("sfPreset");
+  sel.innerHTML = "";
+  if (!sf){ sel.disabled = true; return; }
+  const list = sf.ph.slice(0, -1).map((p, i) => ({ p, i }))
+    .sort((x, y) => x.p.bank - y.p.bank || x.p.prog - y.p.prog);
+  list.forEach(({ p, i }) => {
+    const o = document.createElement("option");
+    o.value = i;
+    o.textContent = String(p.bank).padStart(3, "0") + ":" + String(p.prog).padStart(3, "0") + "  " + p.name;
+    sel.appendChild(o);
+  });
+  sel.disabled = false;
+  if (!list.some(x => x.i === sfCur)) sfCur = list[0] ? list[0].i : 0;
+  sel.value = String(sfCur);
+}
+
+function refreshSfMultiUi(){
+  const has = sfList.length > 0;
+  $("sfMultiRow").hidden = sfList.length <= 1;
+  $("sfClearBtn").hidden = !has;
+  const fSel = $("sfFileSelect");
+  fSel.innerHTML = "";
+  sfList.forEach((item, idx) => {
+    const o = document.createElement("option");
+    o.value = String(idx);
+    o.textContent = item.name;
+    fSel.appendChild(o);
+  });
+  fSel.value = String(sfActiveIdx);
+  if (has){
+    const cur = sfList[sfActiveIdx];
+    sf = cur.sf;
+    refreshSfPresetDropdown();
+    $("sound").querySelector('option[value="sf2"]').disabled = false;
+    $("sound").value = "sf2";
+    sound = "sf2";
+    $("sfInfo").textContent = cur.name + " · " + Math.max(0, sf.ph.length - 1) + " Presets · " + (cur.buf.byteLength / 1048576).toFixed(1) + " MB";
+  } else {
+    sf = null;
+    refreshSfPresetDropdown();
+    $("sound").querySelector('option[value="sf2"]').disabled = true;
+    if (sound === "sf2"){ sound = "harp"; $("sound").value = "harp"; }
+    $("sfInfo").textContent = "Keine Datei geladen";
+  }
+}
+
+async function applySfBuffer(name, buf, saveToDb = true){
+  const parsed = parseSf2(buf);
+  const existingIdx = sfList.findIndex(x => x.name === name);
+  const entry = { name, buf, sf: parsed };
+  if (existingIdx >= 0){ sfList[existingIdx] = entry; sfActiveIdx = existingIdx; }
+  else { sfList.push(entry); sfActiveIdx = sfList.length - 1; }
+  sfCur = 0; sfLogged = false;
+  refreshSfMultiUi();
+  if (saveToDb){
+    try { await idbOp("readwrite", s => s.put({ name, buf }, "lastSf2")); } catch(e){}
+  }
+}
+
+async function loadSf(file){
+  if (!file) return;
+  initAudio();
+  $("sfInfo").textContent = "Lade " + file.name + " …";
+  try {
+    const buf = await file.arrayBuffer();
+    await applySfBuffer(file.name, buf, true);
+  } catch (e){
+    $("sfInfo").textContent = "Fehler: " + (e && e.message ? e.message : e);
+  }
+}
+
+$("sfClearBtn").addEventListener("click", async () => {
+  sfList = []; sfActiveIdx = 0; sfCur = 0;
+  refreshSfMultiUi();
+  $("sfInfo").textContent = "Gespeicherter SoundFont entfernt";
+  try { await idbOp("readwrite", s => s.delete("lastSf2")); } catch(e){}
+});
+$("sfRemoveBtn").addEventListener("click", () => {
+  if (!sfList.length) return;
+  sfList.splice(sfActiveIdx, 1);
+  sfActiveIdx = Math.max(0, Math.min(sfActiveIdx, sfList.length - 1));
+  sfCur = 0;
+  refreshSfMultiUi();
+});
+$("sfFileSelect").addEventListener("change", e => {
+  sfActiveIdx = +e.target.value || 0;
+  sfCur = 0; sfLogged = false;
+  refreshSfMultiUi();
+});
+$("sfFile").addEventListener("change", e => {
+  Array.from(e.target.files || []).forEach(f => loadSf(f));
+  e.target.value = "";
+});
+$("sfPreset").addEventListener("change", e => { sfCur = +e.target.value; sfLogged = false; });
+$("sfDropZone").addEventListener("click", () => $("sfFile").click());
+window.addEventListener("dragover", e => {
+  e.preventDefault();
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) $("sfDropZone").classList.add("drag");
+});
+window.addEventListener("dragleave", e => { if (e.relatedTarget === null) $("sfDropZone").classList.remove("drag"); });
+window.addEventListener("drop", e => {
+  e.preventDefault();
+  $("sfDropZone").classList.remove("drag");
+  Array.from(e.dataTransfer?.files || []).filter(f => /\.sf[23]$/i.test(f.name)).forEach(loadSf);
+});
+
+/* ---------- Visuelles Tonfeld (Canvas) & Pads & Piano ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+let energy = new Float32Array(HIGH - LOW + 1);
+let held = new Set(), W = 0, H = 0, raf = 0, lastT = 0, notes = 0;
+
+const HANDPAN_SCALES = {
+  amoll: [52, 57, 59, 60, 62, 64, 65, 67, 69, 76],
+  dmoll: [50, 57, 58, 60, 62, 64, 65, 67, 69, 74],
+  pygmy: [50, 55, 57, 58, 62, 65, 67, 69, 70, 74],
+  hijaz: [50, 57, 60, 63, 67, 72, 69, 66, 62, 74]
+};
+
+function renderHandpanPads(){
+  const list = HANDPAN_SCALES[$("scalePresetSelect").value] || HANDPAN_SCALES.amoll;
+  const grid = $("handpanPadsGrid");
+  grid.innerHTML = "";
+  list.forEach((n, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pad-btn";
+    b.dataset.visNote = String(n);
+    b.innerHTML = `<span>Zone ${i}</span><strong>${noteName(n)}</strong><span>MIDI ${n}</span>`;
+    const on = ev => { ev.preventDefault(); initAudio(); noteOn(n, 110, 0, true); };
+    const off = ev => { ev.preventDefault(); noteOff(n, true); };
+    b.addEventListener("pointerdown", on);
+    b.addEventListener("pointerup", off);
+    b.addEventListener("pointerleave", () => { if (held.has(n)) noteOff(n, true); });
+    b.addEventListener("pointercancel", off);
+    grid.appendChild(b);
+  });
+  syncVisualNotes();
+}
+
+function renderPianoKeyboard(){
+  const start = 48, end = 71;
+  const whites = [];
+  for (let n = start; n <= end; n++) if (![1,3,6,8,10].includes(n % 12)) whites.push(n);
+  const el = $("pianoKeyboard");
+  el.innerHTML = "";
+  const wPct = 100 / whites.length;
+
+  whites.forEach(n => {
+    const k = document.createElement("div");
+    k.className = "p-white";
+    k.dataset.visNote = String(n);
+    k.style.width = wPct + "%";
+    k.textContent = noteName(n);
+    const on = ev => { ev.preventDefault(); initAudio(); noteOn(n, 105, 0, true); };
+    const off = ev => { ev.preventDefault(); noteOff(n, true); };
+    k.addEventListener("pointerdown", on);
+    k.addEventListener("pointerup", off);
+    k.addEventListener("pointerleave", () => { if (held.has(n)) noteOff(n, true); });
+    k.addEventListener("pointercancel", off);
+    el.appendChild(k);
+  });
+
+  whites.forEach((n, idx) => {
+    if ([0,2,5,7,9].includes(n % 12) && n + 1 <= end){
+      const sn = n + 1;
+      const k = document.createElement("div");
+      k.className = "p-black";
+      k.dataset.visNote = String(sn);
+      const bw = wPct * 0.62;
+      k.style.width = bw + "%";
+      k.style.left = ((idx + 1) * wPct - bw / 2) + "%";
+      k.textContent = noteName(sn);
+      const on = ev => { ev.preventDefault(); ev.stopPropagation(); initAudio(); noteOn(sn, 108, 0, true); };
+      const off = ev => { ev.preventDefault(); ev.stopPropagation(); noteOff(sn, true); };
+      k.addEventListener("pointerdown", on);
+      k.addEventListener("pointerup", off);
+      k.addEventListener("pointerleave", () => { if (held.has(sn)) noteOff(sn, true); });
+      k.addEventListener("pointercancel", off);
+      el.appendChild(k);
+    }
+  });
+  syncVisualNotes();
+}
+
+function syncVisualNotes(){
+  document.querySelectorAll("[data-vis-note]").forEach(el => {
+    const n = +el.dataset.visNote;
+    el.classList.toggle("active", held.has(n));
+  });
+}
+
+function visibleNotes(){
+  const arr = [];
+  for (let n = LOW; n <= HIGH; n++) if (inScale(n)) arr.push(n);
+  return arr;
+}
+function resize(){
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = W * d; cv.height = H * d;
+  cx.setTransform(d, 0, 0, d, 0, 0);
+  draw(0);
+}
+function draw(dt){
+  cx.clearRect(0, 0, W, H);
+  const vis = visibleNotes(), cnt = vis.length, step = W / (cnt + 1);
+  const st = getComputedStyle(document.documentElement);
+  const colStr = st.getPropertyValue("--string").trim();
+  const colC   = st.getPropertyValue("--string-c").trim();
+  const colMut = st.getPropertyValue("--muted").trim();
+  const colSig = st.getPropertyValue("--signal").trim();
+
+  let alive = false;
+  for (let i = 0; i < cnt; i++){
+    const n = vis[i], x = step * (i + 1);
+    const isRoot = (n % 12 === 0) || ($("scaleSel").value === "dkurd" && n % 12 === 2);
+    const heldNow = held.has(n);
+    const eIdx = n - LOW;
+    let e = (eIdx >= 0 && eIdx < energy.length) ? energy[eIdx] : 0;
+    if (e > 0){
+      e = heldNow ? Math.max(e * Math.exp(-dt * 1.1), 0.48) : e * Math.exp(-dt * 2.2);
+      if (e < 0.01) e = 0;
+      if (eIdx >= 0 && eIdx < energy.length) energy[eIdx] = e;
+      if (e > 0) alive = true;
+    }
+    cx.lineWidth = isRoot ? 1.8 : 1;
+    cx.strokeStyle = isRoot ? colC : colStr;
+    cx.beginPath(); cx.moveTo(x, 48); cx.lineTo(x, H - 16); cx.stroke();
+
+    if (e > 0){
+      cx.save();
+      cx.shadowColor = colSig; cx.shadowBlur = 22 * e;
+      cx.strokeStyle = colSig; cx.globalAlpha = 0.35 + 0.65 * e;
+      cx.lineWidth = 2.2 + 3.5 * e;
+      cx.beginPath(); cx.moveTo(x, 48); cx.lineTo(x, H - 16); cx.stroke();
+      cx.restore();
+    }
+    if (isRoot || cnt <= 24){
+      cx.fillStyle = colMut; cx.font = "11px system-ui, sans-serif"; cx.textAlign = "center";
+      cx.fillText(noteName(n), x, H - 4);
+    }
+  }
+  return alive;
+}
+function loop(t){
+  const dt = Math.min(0.1, (t - lastT) / 1000 || 0);
+  lastT = t;
+  if (draw(dt)) raf = requestAnimationFrame(loop);
+  else raf = 0;
+}
+function kick(){ if (!raf){ lastT = performance.now(); raf = requestAnimationFrame(loop); } }
+
+function renderBadges(){
+  const box = $("activeBadges");
+  box.innerHTML = "";
+  [...held].sort((a, b) => a - b).slice(0, 10).forEach(n => {
+    const span = document.createElement("span");
+    span.className = "badge"; span.textContent = noteName(n);
+    box.appendChild(span);
+  });
+  syncVisualNotes();
+}
+
+/* ---------- Protokoll & Filter ---------- */
+let logPaused = false;
+const logStore = [];
+
+function logLine(text, kind = ""){
+  const cls = kind === true ? "on" : (typeof kind === "string" ? kind : "");
+  const ts = new Date().toLocaleTimeString("de-DE");
+  logStore.push({ ts, text, cls });
+  if (logStore.length > 250) logStore.shift();
+  if (logPaused) return;
+  const f = $("logFilterSel").value;
+  if (f !== "all" && f !== cls) return;
+
+  const ul = $("log");
+  if (ul.children.length === 1 && !ul.firstChild.querySelector(".t")) ul.innerHTML = "";
+  const li = document.createElement("li");
+  const s1 = document.createElement("span");
+  if (cls) s1.className = cls;
+  s1.textContent = text;
+  const s2 = document.createElement("span");
+  s2.className = "t"; s2.textContent = ts;
+  li.append(s1, s2);
+  ul.prepend(li);
+  while (ul.children.length > 80) ul.lastChild.remove();
+}
+
+function rerenderLog(){
+  const f = $("logFilterSel").value;
+  const ul = $("log");
+  ul.innerHTML = "";
+  logStore.slice().reverse().filter(x => f === "all" || f === x.cls).slice(0, 80).forEach(x => {
+    const li = document.createElement("li");
+    const s1 = document.createElement("span");
+    if (x.cls) s1.className = x.cls;
+    s1.textContent = x.text;
+    const s2 = document.createElement("span");
+    s2.className = "t"; s2.textContent = x.ts;
+    li.append(s1, s2);
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- Ausgehendes MIDI (Web-MIDI Out & Serial TX) ---------- */
+let midiOutPort = null;
+function applyChannelOverride(ch){
+  const f = $("chForceSel").value;
+  if (f === "orig") return ch & 15;
+  return (parseInt(f, 10) - 1) & 15;
+}
+function sendMidiOutBytes(bytes, sendSerialTx = false){
+  const arr = Array.from(bytes);
+  if (midiOutPort){
+    try { midiOutPort.send(arr); pulseLed("ledMidiOut", "mo"); } catch(e){}
+  }
+  if (sendSerialTx && $("serBidir").checked && serWriter && serConnected){
+    serWriter.write(new Uint8Array(arr)).then(() => pulseLed("ledSerTx", "tx")).catch(() => {});
+  }
+}
+function sendMidiPanicOut(){
+  for (let ch = 0; ch < 16; ch++){
+    sendMidiOutBytes([0xB0 | ch, 123, 0], false);
+    sendMidiOutBytes([0xB0 | ch, 120, 0], false);
+    sendMidiOutBytes([0xB0 | ch, 64, 0], false);
+  }
+}
+
+/* ---------- Zentrale NoteOn / NoteOff + Akkorde + Loop + MIDI-Seq ---------- */
+const CHORD_FORMULAS = {
+  M:    { triad:[0,4,7], sus2:[0,2,7], sus4:[0,5,7], add9:[0,4,7,14], six:[0,4,7,9], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,10,14] },
+  m:    { triad:[0,3,7], sus2:[0,2,7], sus4:[0,5,7], add9:[0,3,7,14], six:[0,3,7,9], maj7:[0,3,7,10], dom7:[0,3,7,10], nine:[0,3,7,10,14] },
+  7:    { triad:[0,4,7,10], sus2:[0,2,7,10], sus4:[0,5,7,10], add9:[0,4,7,10,14], six:[0,4,7,9,10], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,10,14] },
+  maj7: { triad:[0,4,7,11], sus2:[0,2,7,11], sus4:[0,5,7,11], add9:[0,4,7,11,14], six:[0,4,7,9,11], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,11,14] },
+  m7:   { triad:[0,3,7,10], sus2:[0,2,7,10], sus4:[0,5,7,10], add9:[0,3,7,10,14], six:[0,3,7,9,10], maj7:[0,3,7,10], dom7:[0,3,7,10], nine:[0,3,7,10,14] }
+};
+const SCALE_QUAL = { 0:"M", 1:"M", 2:"m", 3:"M", 4:"m", 5:"M", 6:"m", 7:"M", 8:"M", 9:"m", 10:"M", 11:"m" };
+const activeChordNotes = new Map();
+const strumTimers = new Set();
+
+function getStrumMs(){ return parseInt($("strumMs").value, 10) || 0; }
+function updateStrumLabel(){
+  const ms = getStrumMs();
+  $("strumVal").textContent = ms === 0 ? "0 ms" : ms + " ms";
+}
+function buildChordIntervals(rootMidi, explicitQual){
+  if ($("chordMode").value === "power") return [0, 7, 12];
+  const qual = explicitQual || SCALE_QUAL[((rootMidi % 12) + 12) % 12] || "M";
+  const table = CHORD_FORMULAS[qual] || CHORD_FORMULAS.M;
+  return table[$("chordStyle").value] || table.triad;
+}
+function detectChordName(midiList){
+  const uniq = [...new Set(midiList)].sort((a,b) => a - b);
+  if (uniq.length < 2) return "";
+  const pcs = new Set(uniq.map(n => ((n % 12) + 12) % 12));
+  const b = ((uniq[0] % 12) + 12) % 12, r = NAMES[b];
+  const has3M = pcs.has((b+4)%12), has3m = pcs.has((b+3)%12), has5 = pcs.has((b+7)%12);
+  const has7M = pcs.has((b+11)%12), has7m = pcs.has((b+10)%12), has2 = pcs.has((b+2)%12);
+  if (has3M && has5 && has7M) return r + "maj7";
+  if (has3M && has5 && has7m) return r + "7";
+  if (has3m && has5 && has7m) return r + "m7";
+  if (has3M && has5 && has2) return r + "add9";
+  if (has2 && has5 && !has3M && !has3m) return r + "sus2";
+  if (has3M && has5) return r + "-Dur";
+  if (has3m && has5) return r + "-Moll";
+  if (has5 && pcs.size === 2) return r + "5";
+  return "";
+}
+
+function rawNoteOn(rawNote, v, ch = 0, fromLocalUi = false, skipSeq = false, skipLoop = false){
+  if (!skipSeq && $("midSeqActive").checked && midSeqNotes.length > 0){
+    const item = midSeqNotes[midSeqIdx];
+    const outNote = item.note;
+    const outVel = v || item.vel || 90;
+    midSeqActiveNoteByTrigger.set(rawNote, outNote);
+    advanceMidSeqIndex();
+    updateMidSeqUi();
+    rawNoteOn(outNote, outVel, ch, fromLocalUi, true, skipLoop);
+    return;
+  }
+
+  if (!skipLoop && loopRec){
+    recordLoopEvent({ kind: $("chordMode").value !== "single" ? "chord" : "on", note: rawNote, vel: v, ch });
+  }
+
+  if ($("chordMode").value !== "single"){
+    triggerChord(rawNote, v, ch, null, null, fromLocalUi);
+    return;
+  }
+
+  const tr = +$("transpose").value || 0;
+  const n = Math.min(127, Math.max(0, rawNote + tr));
+  const outCh = applyChannelOverride(ch);
+  held.add(n);
+  if (n >= LOW && n <= HIGH) energy[n - LOW] = Math.max(0.5, v / 127);
+  kick();
+  renderBadges();
+  startNote(n, v, outCh);
+  sendMidiOutBytes([0x90 | outCh, n & 127, Math.max(1, Math.min(127, v))], fromLocalUi);
+  flashWlanBeamByNote(n);
+
+  notes++;
+  $("sNotes").textContent = notes;
+  $("sVel").textContent = v + " · K" + (outCh + 1);
+  $("visLastNote").textContent = noteName(n) + " (" + n + ")";
+  $("visLastVel").textContent = String(v);
+  const det = detectChordName([...held]);
+  $("nowNote").textContent = det || noteName(n);
+  $("nowInfo").textContent = "MIDI " + n + " · " + noteFreq(n).toFixed(1) + " Hz · Stärke " + v;
+  logLine(noteName(n) + " (" + n + ") · Vel " + v + " · K" + (outCh + 1), "midi");
+}
+
+function rawNoteOff(rawNote, fromLocalUi = false, skipSeq = false, skipLoop = false){
+  if (!skipSeq && midSeqActiveNoteByTrigger.has(rawNote)){
+    const mapped = midSeqActiveNoteByTrigger.get(rawNote);
+    midSeqActiveNoteByTrigger.delete(rawNote);
+    if ($("midSeqStepMode").value === "pair" && $("midSeqActive").checked && midSeqNotes.length > 0){
+      advanceMidSeqIndex();
+      updateMidSeqUi();
+    }
+    rawNoteOff(mapped, fromLocalUi, true, skipLoop);
+    return;
+  }
+
+  if (!skipLoop && loopRec){
+    recordLoopEvent({ kind: "off", note: rawNote });
+  }
+
+  if ($("chordMode").value !== "single"){
+    releaseChordTrigger(rawNote, fromLocalUi);
+    return;
+  }
+
+  const tr = +$("transpose").value || 0;
+  const n = Math.min(127, Math.max(0, rawNote + tr));
+  const outCh = applyChannelOverride(0);
+  held.delete(n);
+  renderBadges();
+  stopNote(n, false, false);
+  sendMidiOutBytes([0x80 | outCh, n & 127, 0], fromLocalUi);
+  kick();
+}
+
+function noteOn(rawNote, v, ch = 0, fromLocalUi = false){ rawNoteOn(rawNote, v, ch, fromLocalUi, false, false); }
+function noteOff(rawNote, fromLocalUi = false){ rawNoteOff(rawNote, fromLocalUi, false, false); }
+
+function playSingleVoice(n, v, ch, countAsStat, fromLocalUi){
+  const outCh = applyChannelOverride(ch);
+  held.add(n);
+  if (n >= LOW && n <= HIGH) energy[n - LOW] = Math.max(0.55, v / 127);
+  kick(); renderBadges();
+  startNote(n, v, outCh);
+  sendMidiOutBytes([0x90 | outCh, n & 127, Math.max(1, Math.min(127, v))], fromLocalUi);
+  flashWlanBeamByNote(n);
+  if (countAsStat){ notes++; $("sNotes").textContent = notes; }
+  $("sVel").textContent = v + " · K" + (outCh + 1);
+  $("visLastNote").textContent = noteName(n) + " (" + n + ")";
+  $("visLastVel").textContent = String(v);
+}
+
+function triggerChord(triggerMidi, vel, ch = 0, explicitQual = null, labelOverride = null, fromLocalUi = false){
+  initAudio();
+  const tr = +$("transpose").value || 0;
+  const root = Math.min(115, Math.max(12, triggerMidi + tr));
+  const intervals = buildChordIntervals(root, explicitQual);
+  let notesList = intervals.map(iv => Math.min(127, Math.max(0, root + iv)));
+  if ($("strumDown").checked) notesList = [...notesList].reverse();
+
+  releaseChordTrigger(triggerMidi, false);
+  activeChordNotes.set(triggerMidi, notesList);
+
+  const strum = getStrumMs();
+  const qChar = explicitQual || SCALE_QUAL[((root % 12) + 12) % 12];
+  const chordTitle = labelOverride || (noteName(root) + (qChar === "m" ? "m" : (qChar === "M" ? "" : qChar)));
+
+  notesList.forEach((actualNote, idx) => {
+    const delay = idx * strum;
+    if (delay === 0) playSingleVoice(actualNote, vel, ch, idx === 0, fromLocalUi);
+    else {
+      const tid = setTimeout(() => {
+        strumTimers.delete(tid);
+        playSingleVoice(actualNote, Math.max(45, vel - idx * 5), ch, false, fromLocalUi);
+      }, delay);
+      strumTimers.add(tid);
+    }
+  });
+  if (strum > 0){ notes++; $("sNotes").textContent = notes; }
+  $("nowNote").textContent = chordTitle;
+  $("nowInfo").textContent = "Akkord: " + notesList.map(noteName).join(" – ") + (strum ? " · Strum " + strum + " ms" : "");
+  logLine("Akkord " + chordTitle + " [" + notesList.map(noteName).join(" ") + "]", "midi");
+}
+
+function releaseChordTrigger(triggerMidi, fromLocalUi = false){
+  const list = activeChordNotes.get(triggerMidi);
+  if (!list) return;
+  activeChordNotes.delete(triggerMidi);
+  const outCh = applyChannelOverride(0);
+  list.forEach(n => {
+    held.delete(n);
+    stopNote(n, false, false);
+    sendMidiOutBytes([0x80 | outCh, n & 127, 0], fromLocalUi);
+  });
+  renderBadges(); kick();
+}
+
+function releaseAllChords(){
+  strumTimers.forEach(tid => clearTimeout(tid));
+  strumTimers.clear();
+  [...activeChordNotes.keys()].forEach(k => releaseChordTrigger(k, false));
+  document.querySelectorAll(".chord-btn.active").forEach(b => b.classList.remove("active"));
+}
+
+function handleMidi(type, ch, a, b, fromExternalMidiIn = false){
+  if (fromExternalMidiIn) pulseLed("ledMidiIn", "mi");
+  if (type === 0x90 && b > 0) noteOn(a, b, ch, fromExternalMidiIn);
+  else if (type === 0x90 || type === 0x80) noteOff(a, fromExternalMidiIn);
+  else if (type === 0xB0){
+    $("visLastCc").textContent = "CC " + a + " = " + b;
+    if (a === 0){ channelBank[ch & 15] = b; }
+    else if (a === 7){ ccVol = b / 127; setVolume(); }
+    else if (a === 64){ setSustain(b >= 64); }
+    else if (a === 101){ rpnMsb = b; }
+    else if (a === 100){ rpnLsb = b; }
+    else if (a === 6 && rpnMsb === 0 && rpnLsb === 0){ bendRange = b * 100; }
+    else if (a === 120 || a === 123){ held.clear(); renderBadges(); stopAll(a === 120); kick(); }
+    sendMidiOutBytes([0xB0 | applyChannelOverride(ch), a, b], fromExternalMidiIn);
+  }
+  else if (type === 0xC0){
+    sfFollow(a, ch);
+    logLine("Program Change K" + (ch + 1) + ": " + a, "midi");
+    sendMidiOutBytes([0xC0 | applyChannelOverride(ch), a], fromExternalMidiIn);
+  }
+  else if (type === 0xE0){
+    const rawBend = ((b << 7) | a) - 8192;
+    setBend((rawBend / 8192) * bendRange);
+    sendMidiOutBytes([0xE0 | applyChannelOverride(ch), a, b], fromExternalMidiIn);
+  }
+}
+
+/* ---------- Bordun (D2/D3/A3) ---------- */
+let droneNodes = null;
+$("droneBtn").addEventListener("click", () => {
+  initAudio();
+  if (droneNodes){
+    const t = ac.currentTime;
+    droneNodes.g.gain.cancelScheduledValues(t);
+    droneNodes.g.gain.setTargetAtTime(0.00001, t, 0.18);
+    droneNodes.oscs.forEach(o => { try { o.stop(t + 1.2); } catch(e){} });
+    droneNodes = null;
+    $("droneBtn").textContent = "Bordun (D2): Aus";
+    return;
+  }
+  const t = ac.currentTime, g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.setTargetAtTime(0.14, t, 0.35);
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
+  g.connect(lp); lp.connect(master);
+  const oscs = [noteFreq(38), noteFreq(50), noteFreq(57)].map((f, i) => {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = i === 0 ? "sawtooth" : "sine"; o.frequency.value = f; og.gain.value = i === 0 ? 0.5 : 0.35;
+    o.connect(og); og.connect(g); o.start(t); return o;
+  });
+  droneNodes = { g, oscs };
+  $("droneBtn").textContent = "Bordun (D2): An";
+});
+
+document.querySelectorAll(".chord-btn").forEach(btn => {
+  const root = +btn.dataset.root, qual = btn.dataset.qual, label = btn.textContent.trim();
+  const press = ev => { ev.preventDefault(); btn.classList.add("active"); triggerChord(root, 96, 0, qual, label, true); };
+  const release = () => { btn.classList.remove("active"); releaseChordTrigger(root, true); };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+});
+$("releaseChordsBtn").addEventListener("click", releaseAllChords);
+$("strumMs").addEventListener("input", updateStrumLabel);
+updateStrumLabel();
+
+/* ---------- BLE-MIDI ---------- */
+function parseBleMidi(v){
+  if (v.length < 2) return;
+  let i = 1, st = 0, inSysex = false;
+  while (i < v.length){
+    const b = v[i];
+    if (inSysex){ if (b === 0xF7) inSysex = false; i++; continue; }
+    if (b & 0x80){
+      i++; if (i >= v.length) break;
+      if (v[i] & 0x80){ st = v[i++]; if (st === 0xF0){ inSysex = true; continue; } if (st >= 0xF8) continue; }
+    }
+    if (!st) break;
+    const cmd = st & 0xF0, need = (cmd === 0xC0 || cmd === 0xD0) ? 1 : 2, d = [];
+    while (d.length < need && i < v.length && !(v[i] & 0x80)) d.push(v[i++]);
+    if (d.length === need) handleMidi(cmd, st & 15, d[0], d[1] || 0, false);
+    else break;
+  }
+}
+
+let bleDevice = null, bleChar = null, bleStage = "", bleLinking = false, manualDisconnect = false, autoReconnecting = false;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function setStatus(kind, text){ $("status").className = "status " + kind; $("statusText").textContent = text; }
+function showMsg(text){ const m = $("msg"); m.hidden = !text; m.textContent = text || ""; }
+function bleButtons(conn){
+  $("connectBtn").hidden = conn;
+  $("disconnectBtn").hidden = !conn;
+  $("reconnectBtn").hidden = conn || !bleDevice;
+}
+function onBleData(e){
+  const dv = e.target.value;
+  parseBleMidi(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+}
+async function onBleLost(){
+  if (bleLinking || autoReconnecting) return;
+  held.clear(); renderBadges(); stopAll(); kick(); bleButtons(false);
+  if (manualDisconnect){ manualDisconnect = false; setStatus("", "Getrennt"); return; }
+  autoReconnecting = true;
+  setStatus("busy", "BLE getrennt – verbinde neu …");
+  try { await pause(650); await linkBle(5); }
+  catch(err){ setStatus("err", "BLE getrennt"); showMsg("BLE-Verbindung unterbrochen. „Erneut verbinden“ klicken."); }
+  finally { autoReconnecting = false; }
+}
+async function linkBle(maxAttempts = 6){
+  if (!bleDevice || !bleDevice.gatt) throw new Error("Kein BLE-Gerät");
+  setStatus("busy", "BLE verbinde …"); showMsg(""); bleLinking = true;
+  let lastErr;
+  for (let a = 1; a <= maxAttempts; a++){
+    try {
+      bleStage = "GATT (" + a + "/" + maxAttempts + ")";
+      if (bleDevice.gatt.connected){ try { bleDevice.gatt.disconnect(); } catch(e){} await pause(450 + a * 120); }
+      else if (a > 1) await pause(550 + a * 150);
+      setStatus("busy", bleStage);
+      const srv = await bleDevice.gatt.connect();
+      await pause(450);
+      if (!srv.connected) throw new Error("GATT getrennt");
+      const svc = await srv.getPrimaryService(SERVICE);
+      bleChar = await svc.getCharacteristic(CHAR);
+      await bleChar.startNotifications();
+      bleChar.removeEventListener("characteristicvaluechanged", onBleData);
+      bleChar.addEventListener("characteristicvaluechanged", onBleData);
+      bleLinking = false;
+      setStatus("on", "BLE: " + (bleDevice.name || "Midi-Jo-H"));
+      bleButtons(true);
+      logLine("BLE verbunden: " + (bleDevice.name || "Midi-Jo-H"), true);
+      return;
+    } catch(err){
+      lastErr = err;
+      try { if (bleDevice.gatt.connected) bleDevice.gatt.disconnect(); } catch(e){}
+    }
+  }
+  bleLinking = false; throw lastErr;
+}
+async function connectBle(){
+  initAudio();
+  if (!navigator.bluetooth){ showMsg("Web Bluetooth nicht verfügbar (Chrome/Edge nutzen)."); return; }
+  manualDisconnect = false;
+  try {
+    const picked = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE] }, { namePrefix: "Midi-Jo" }, { namePrefix: "ESP32" }],
+      optionalServices: [SERVICE]
+    });
+    if (bleDevice && bleDevice !== picked){
+      try { bleDevice.removeEventListener("gattserverdisconnected", onBleLost); } catch(e){}
+      if (bleDevice.gatt?.connected) try { bleDevice.gatt.disconnect(); } catch(e){}
+    }
+    bleDevice = picked;
+    bleDevice.removeEventListener("gattserverdisconnected", onBleLost);
+    bleDevice.addEventListener("gattserverdisconnected", onBleLost);
+    await linkBle(6);
+  } catch(err){
+    bleButtons(false);
+    if (err?.name !== "NotFoundError") showMsg("BLE-Fehler (" + bleStage + "): " + (err?.message || err));
+  }
+}
+async function reconnectBle(){
+  manualDisconnect = false; initAudio();
+  try {
+    if (!bleDevice && navigator.bluetooth?.getDevices){
+      const known = await navigator.bluetooth.getDevices();
+      if (known?.length){ bleDevice = known[0]; bleDevice.addEventListener("gattserverdisconnected", onBleLost); }
+    }
+    await linkBle(6);
+  } catch(err){ showMsg("Erneutes BLE-Verbinden fehlgeschlagen."); }
+}
+function disconnectBle(){
+  manualDisconnect = true; held.clear(); renderBadges(); stopAll(true); kick();
+  if (bleDevice?.gatt?.connected) try { bleDevice.gatt.disconnect(); } catch(e){}
+  else { bleButtons(false); setStatus("", "Getrennt"); }
+}
+
+/* ---------- WLAN-Harfe (WebSocket :81 + 10 Laserstrahlen) ---------- */
+const WLAN_SCALES = ["A-Moll","Zig Moll","Zig Dur","D Moll Kurd 8+1","Pan Jo2","D Hijaz","D# BT-Tasten","D Hijaz (2)","Pan Jo2 (2)","D# BT-Tasten (2)"];
+const wlanState = { ton:[52,57,59,60,62,64,65,67,69,71], trans:0, dis:0 };
+let ws = null, wsWant = false, wsRetry = null, wsStatusTimer = null;
+
+for (let i = 0; i < 10; i++){
+  const d = document.createElement("div");
+  d.className = "beam"; d.innerHTML = "<b></b>";
+  $("beams").appendChild(d);
+}
+function drawWlanBeams(){
+  [...$("beams").children].forEach((b, i) => {
+    b.firstChild.textContent = noteName((wlanState.ton[i] || 60) + wlanState.trans + wlanState.dis);
+  });
+}
+drawWlanBeams();
+WLAN_SCALES.forEach((n, i) => $("wsTon").add(new Option(i + "  " + n, i)));
+for (let i = 0; i < 16; i++) $("wsCh").add(new Option(i + 1, i));
+
+const defHost = (location.protocol === "http:" && location.hostname) ? location.hostname : "192.168.4.1";
+try { $("wsHost").value = localStorage.getItem("harpHost") || defHost; } catch(e){ $("wsHost").value = defHost; }
+
+function flashWlanBeamByNote(midiNote){
+  const list = $("beams").children;
+  for (let i = 0; i < 10; i++){
+    if (((wlanState.ton[i] || 0) + wlanState.trans + wlanState.dis) === midiNote){
+      const el = list[i];
+      el.classList.add("hit");
+      setTimeout(() => el.classList.remove("hit"), 110);
+    }
+  }
+}
+function setWsBadge(text, cls = ""){
+  $("wsBadge").className = "loop-badge " + cls;
+  $("wsBadge").textContent = text;
+}
+function connectWlan(){
+  const host = $("wsHost").value.trim() || "192.168.4.1";
+  try { localStorage.setItem("harpHost", host); } catch(e){}
+  initAudio();
+  wsWant = true; clearTimeout(wsRetry);
+  if (ws){ ws.onclose = null; ws.close(); }
+  setWsBadge("Verbinde…", "rec");
+  try { ws = new WebSocket("ws://" + host + ":81/"); } catch(e){ setWsBadge("Ungültig"); return; }
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    setWsBadge("WLAN An", "play");
+    $("wsConnectBtn").disabled = true; $("wsDisconnectBtn").disabled = false;
+    logLine("WLAN verbunden: ws://" + host + ":81/", true);
+    ws.send("Status");
+  };
+  ws.onclose = () => {
+    $("wsConnectBtn").disabled = false; $("wsDisconnectBtn").disabled = true;
+    setWsBadge(wsWant ? "Neu…" : "Getrennt");
+    if (wsWant) wsRetry = setTimeout(connectWlan, 2000);
+  };
+  ws.onmessage = ev => {
+    if (typeof ev.data === "string"){
+      const t = ev.data;
+      if (t.startsWith("STATUS ")){
+        const kv = {};
+        t.trim().split(/\s+/).slice(1).forEach(p => { const i = p.indexOf("="); if (i > 0) kv[p.slice(0,i)] = p.slice(i+1); });
+        wlanState.trans = +kv.trans || 0; wlanState.dis = +kv.dis || 0; drawWlanBeams();
+        $("wsTransVal").textContent = String(wlanState.trans);
+        if (kv.vel !== undefined){ $("wsVel").value = kv.vel; $("wsVelVal").textContent = kv.vel; }
+        if (kv.strum !== undefined){ $("wsStrum").value = kv.strum; $("wsStrumVal").textContent = kv.strum; }
+        if (kv.bpm !== undefined){ $("wsBpm").value = kv.bpm; $("wsBpmVal").textContent = kv.bpm; }
+        if (kv.zd !== undefined){ $("wsZd").value = kv.zd; $("wsZdVal").textContent = (+kv.zd).toFixed(1); }
+        if (kv.abst !== undefined){ $("wsAb").value = kv.abst; $("wsAbVal").textContent = kv.abst; }
+        if (kv.hold !== undefined) $("wsHoldVal").textContent = kv.hold + " ms";
+        if (kv.ton !== undefined) $("wsTon").value = kv.ton;
+        if (kv.ch !== undefined) $("wsCh").value = kv.ch;
+        if (kv.inst !== undefined) $("wsInst").value = kv.inst;
+        const flags = { moll: kv.moll, dis: kv.dis, ring: kv.ring, veldyn: kv.veldyn, metro: kv.metro, grove: kv.grove };
+        document.querySelectorAll("[data-wstoggle]").forEach(b => b.classList.toggle("active", flags[b.dataset.wstoggle] === "1"));
+        document.querySelectorAll("[data-wscmd^='Sound']").forEach(b => b.classList.toggle("active", b.dataset.wscmd === "Sound" + kv.snd));
+        $("wsInfo").textContent = "Firmware " + (kv.ver || "?") + " · Modus " + (kv.mode || "?");
+      } else if (t.startsWith("TON ")){
+        const a = t.slice(4).trim().split(/\s+/).map(Number);
+        if (a.length >= 10){ wlanState.ton = a.slice(0, 10); drawWlanBeams(); }
+      } else if (t.startsWith("HELLO ")){
+        $("wsInfo").textContent = "Firmware: " + t.slice(6).trim();
+      } else {
+        logLine("[WLAN] " + t.trim(), "txt");
+      }
+      return;
+    }
+    const b = new Uint8Array(ev.data);
+    if (b.length >= 2) handleMidi(b[0] & 0xF0, b[0] & 15, b[1], b[2] || 0, false);
+  };
+}
+function disconnectWlan(){
+  wsWant = false; clearTimeout(wsRetry);
+  if (ws) ws.close();
+  setWsBadge("Getrennt");
+}
+function sendWlan(c){
+  if (ws && ws.readyState === 1){ ws.send(c); pulseLed("ledSerTx", "tx"); }
+  else logLine("WLAN nicht verbunden: " + c, "err");
+}
+function cmdWlan(c){
+  sendWlan(c);
+  clearTimeout(wsStatusTimer);
+  wsStatusTimer = setTimeout(() => { if (ws && ws.readyState === 1) ws.send("Status"); }, 220);
+}
+
+$("wsConnectBtn").addEventListener("click", connectWlan);
+$("wsDisconnectBtn").addEventListener("click", disconnectWlan);
+$("wsHost").addEventListener("keydown", e => { if (e.key === "Enter") connectWlan(); });
+document.querySelectorAll("[data-wscmd]").forEach(b => b.addEventListener("click", () => {
+  initAudio();
+  let c = b.dataset.wscmd;
+  if (b.dataset.wscmd0 && b.classList.contains("active")) c = b.dataset.wscmd0;
+  cmdWlan(c);
+}));
+$("wsStatusBtn").addEventListener("click", () => sendWlan("Status"));
+$("wsTon").addEventListener("change", e => cmdWlan("Ton" + e.target.value));
+$("wsCh").addEventListener("change", e => cmdWlan("Ch" + e.target.value));
+$("wsInstBtn").addEventListener("click", () => cmdWlan("II" + String(Math.max(0, Math.min(127, +$("wsInst").value || 0))).padStart(3, "0")));
+$("wsVel").addEventListener("input", e => $("wsVelVal").textContent = e.target.value);
+$("wsVel").addEventListener("change", e => cmdWlan("Vel" + e.target.value));
+$("wsStrum").addEventListener("input", e => $("wsStrumVal").textContent = e.target.value);
+$("wsStrum").addEventListener("change", e => cmdWlan("Strum" + e.target.value));
+$("wsBpm").addEventListener("input", e => $("wsBpmVal").textContent = e.target.value);
+$("wsBpm").addEventListener("change", e => cmdWlan("BPM" + e.target.value));
+$("wsZd").addEventListener("input", e => $("wsZdVal").textContent = (+e.target.value).toFixed(1));
+$("wsZd").addEventListener("change", e => cmdWlan("Zd" + Math.round(+e.target.value * 10)));
+$("wsAb").addEventListener("input", e => $("wsAbVal").textContent = e.target.value);
+$("wsAb").addEventListener("change", e => cmdWlan("Ab" + e.target.value));
+$("wsModeBtn").addEventListener("click", () => sendWlan("Mode"));
+$("wsDefBtn").addEventListener("click", () => cmdWlan("Defaults"));
+$("wsResetBtn").addEventListener("click", () => sendWlan("Reset"));
+$("wsCmdForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("wsCmdInput").value.trim();
+  if (v){ logLine("> " + v, "tx"); cmdWlan(v); $("wsCmdInput").value = ""; }
+});
+
+/* ---------- USB-Serial Bridge ---------- */
+let serPort = null, serReader = null, serWriter = null, serConnected = false, serKeepReading = false;
+let serRxBytes = 0, serRxMsgs = 0;
+
+class SerialMidiParser {
+  constructor(onMidi, onText){
+    this.onMidi = onMidi; this.onText = onText;
+    this.runningStatus = 0; this.buf = []; this.expLen = 0; this.inSysex = false; this.txtBuf = [];
+  }
+  lenFor(st){
+    if (st >= 0x80 && st <= 0xEF){ const t = st & 0xF0; return (t === 0xC0 || t === 0xD0) ? 1 : 2; }
+    if (st === 0xF1 || st === 0xF3) return 1;
+    if (st === 0xF2) return 2;
+    return 0;
+  }
+  flushText(){
+    if (!this.txtBuf.length) return;
+    const s = new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(this.txtBuf)).trim();
+    this.txtBuf = [];
+    if (s) this.onText(s);
+  }
+  feed(u8){
+    const smart = $("parserSel").value === "smart";
+    for (let i = 0; i < u8.length; i++){
+      const b = u8[i];
+      if (b >= 0xF8){ if (b !== 0xFE) this.onMidi([b]); continue; }
+      if (b & 0x80){
+        this.flushText();
+        if (b === 0xF0){ this.inSysex = true; this.buf = [0xF0]; continue; }
+        if (b === 0xF7){ if (this.inSysex){ this.buf.push(0xF7); this.onMidi(this.buf.slice()); this.buf = []; this.inSysex = false; } continue; }
+        this.inSysex = false;
+        const l = this.lenFor(b);
+        if (l === 0){ this.onMidi([b]); this.runningStatus = 0; this.buf = []; this.expLen = 0; }
+        else { this.runningStatus = b < 0xF0 ? b : 0; this.buf = [b]; this.expLen = l + 1; }
+        continue;
+      }
+      if (this.inSysex){ this.buf.push(b); continue; }
+      if (this.expLen > 0 && this.buf.length > 0){
+        this.buf.push(b);
+        if (this.buf.length === this.expLen){ this.onMidi(this.buf.slice()); this.buf = []; this.expLen = 0; }
+        continue;
+      }
+      if (this.runningStatus >= 0x80 && this.runningStatus <= 0xEF){
+        if (smart && (b === 0x0A || b === 0x0D)){ this.runningStatus = 0; this.flushText(); continue; }
+        const l = this.lenFor(this.runningStatus);
+        this.buf = [this.runningStatus, b]; this.expLen = l + 1;
+        if (this.buf.length === this.expLen){ this.onMidi(this.buf.slice()); this.buf = []; this.expLen = 0; }
+        continue;
+      }
+      if (smart){
+        if (b === 0x0A || b === 0x0D) this.flushText();
+        else if (b >= 0x20 && b <= 0x7E){ this.txtBuf.push(b); if (this.txtBuf.length > 240) this.flushText(); }
+      }
+    }
+  }
+}
+
+const serParser = new SerialMidiParser(
+  m => {
+    serRxMsgs++;
+    $("sSerRx").textContent = serRxBytes + " B / " + serRxMsgs;
+    if (m.length >= 2) handleMidi(m[0] & 0xF0, m[0] & 15, m[1], m[2] || 0, false);
+  },
+  txt => logLine("[ESP32] " + txt, "txt")
+);
+
+async function connectSerial(){
+  initAudio();
+  if (!("serial" in navigator)){ showMsg("Web Serial wird in diesem Browser nicht unterstützt (Chrome/Chromium nutzen)."); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    const baudRate = +$("baudSel").value || 115200;
+    await port.open({ baudRate, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+    serPort = port; serConnected = true; serKeepReading = true;
+    serWriter = port.writable ? port.writable.getWriter() : null;
+    $("serConnectBtn").disabled = true; $("serDisconnectBtn").disabled = false; $("baudSel").disabled = true;
+    $("serBadge").className = "loop-badge play"; $("serBadge").textContent = baudRate + " Bd";
+    logLine("USB Serial geöffnet (" + baudRate + " Baud)", true);
+    readSerialLoop();
+  } catch(e){
+    if (e?.name !== "NotFoundError") logLine("Serial Fehler: " + (e?.message || e), "err");
+  }
+}
+
+async function readSerialLoop(){
+  while (serPort?.readable && serKeepReading){
+    try {
+      serReader = serPort.readable.getReader();
+      while (true){
+        const { value, done } = await serReader.read();
+        if (done) break;
+        if (value?.length){
+          serRxBytes += value.length;
+          $("sSerRx").textContent = serRxBytes + " B / " + serRxMsgs;
+          pulseLed("ledSerRx", "rx");
+          serParser.feed(value);
+        }
+      }
+    } catch(e){
+      if (serKeepReading) logLine("Serial Lesefehler: " + (e?.message || e), "err");
+    } finally {
+      if (serReader){ try { serReader.releaseLock(); } catch(e){} serReader = null; }
+    }
+  }
+  await disconnectSerial();
+}
+
+async function disconnectSerial(){
+  serKeepReading = false;
+  if (serReader){ try { await serReader.cancel(); } catch(e){} }
+  if (serWriter){ try { serWriter.releaseLock(); } catch(e){} serWriter = null; }
+  if (serPort){ try { await serPort.close(); } catch(e){} serPort = null; }
+  if (serConnected){
+    serConnected = false;
+    $("serConnectBtn").disabled = false; $("serDisconnectBtn").disabled = true; $("baudSel").disabled = false;
+    $("serBadge").className = "loop-badge"; $("serBadge").textContent = "Getrennt";
+    logLine("USB Serial getrennt", "midi");
+  }
+}
+
+$("serConnectBtn").addEventListener("click", connectSerial);
+$("serDisconnectBtn").addEventListener("click", disconnectSerial);
+
+/* ---------- Web-MIDI (Inputs & Outputs) ---------- */
+let midiAccess = null;
+async function initWebMidi(){
+  initAudio();
+  if (!navigator.requestMIDIAccess){ showMsg("Web-MIDI wird von diesem Browser nicht unterstützt."); return; }
+  try {
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    const updatePorts = () => {
+      const inSel = $("midiInSel"), outSel = $("midiOutSel");
+      const prevIn = inSel.value, prevOut = outSel.value;
+      inSel.innerHTML = '<option value="">-- Kein MIDI-Input --</option><option value="all">Alle MIDI-Inputs</option>';
+      outSel.innerHTML = '<option value="">-- Kein MIDI-Output --</option>';
+
+      let inCnt = 0, outCnt = 0, autoOut = "";
+      midiAccess.inputs.forEach(inp => {
+        inCnt++;
+        inSel.add(new Option(inp.name + (inp.manufacturer ? " (" + inp.manufacturer + ")" : ""), inp.id));
+        inp.onmidimessage = ev => {
+          const mode = $("midiInSel").value;
+          if (mode === "all" || mode === inp.id){
+            const d = ev.data;
+            if (d.length >= 2) handleMidi(d[0] & 0xF0, d[0] & 15, d[1], d[2] || 0, true);
+          }
+        };
+      });
+      midiAccess.outputs.forEach(out => {
+        outCnt++;
+        outSel.add(new Option(out.name + (out.manufacturer ? " (" + out.manufacturer + ")" : ""), out.id));
+        const low = out.name.toLowerCase();
+        if (!autoOut && (low.includes("qsynth") || low.includes("fluid") || low.includes("virmidi") || low.includes("loopmidi"))) autoOut = out.id;
+      });
+      inSel.disabled = inCnt === 0;
+      outSel.disabled = outCnt === 0;
+      if ([...inSel.options].some(o => o.value === prevIn)) inSel.value = prevIn;
+      if ([...outSel.options].some(o => o.value === prevOut)) outSel.value = prevOut;
+      else if (autoOut) outSel.value = autoOut;
+      midiOutPort = outSel.value ? midiAccess.outputs.get(outSel.value) : null;
+      logLine("Web-MIDI aktiv (" + inCnt + " In / " + outCnt + " Out)", true);
+    };
+    midiAccess.onstatechange = updatePorts;
+    updatePorts();
+  } catch(e){
+    showMsg("Web-MIDI Zugriff verweigert: " + (e?.message || e));
+  }
+}
+$("usbMidiBtn").addEventListener("click", initWebMidi);
+$("midiOutSel").addEventListener("change", e => {
+  midiOutPort = (midiAccess && e.target.value) ? midiAccess.outputs.get(e.target.value) : null;
+});
+$("gmProgSel").addEventListener("change", e => {
+  if (e.target.value === "") return;
+  const p = +e.target.value;
+  const ch = applyChannelOverride(0);
+  sfFollow(p, ch);
+  sendMidiOutBytes([0xC0 | ch, p], true);
+  logLine("GM Program gesendet: " + p, "tx");
+  e.target.value = "";
+});
+
+/* ---------- Multi-Touch Canvas & PC-Tastatur ---------- */
+function fieldNote(clientX){
+  const vis = visibleNotes();
+  if (!vis.length) return LOW;
+  const r = cv.getBoundingClientRect();
+  const step = r.width / (vis.length + 1);
+  const idx = Math.min(vis.length - 1, Math.max(0, Math.round((clientX - r.left) / step) - 1));
+  return vis[idx];
+}
+const pointers = new Map();
+cv.addEventListener("pointerdown", ev => {
+  initAudio();
+  const n = fieldNote(ev.clientX);
+  pointers.set(ev.pointerId, n);
+  noteOn(n, 100, 0, true);
+  cv.setPointerCapture(ev.pointerId);
+});
+cv.addEventListener("pointermove", ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  const oldN = pointers.get(ev.pointerId), newN = fieldNote(ev.clientX);
+  if (newN !== oldN){ noteOff(oldN, true); pointers.set(ev.pointerId, newN); noteOn(newN, 100, 0, true); }
+});
+const endPtr = ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  noteOff(pointers.get(ev.pointerId), true);
+  pointers.delete(ev.pointerId);
+};
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", endPtr);
+
+const KEY_MAP = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, z:68, h:69, u:70, j:71, k:72, o:73, l:74 };
+const keyDownSet = new Set();
+window.addEventListener("keydown", ev => {
+  if (ev.key === "Escape"){ panic(); return; }
+  if (["INPUT","SELECT","TEXTAREA"].includes(ev.target.tagName)) return;
+  const k = ev.key.toLowerCase();
+  if (KEY_MAP[k] && !keyDownSet.has(k)){ initAudio(); keyDownSet.add(k); noteOn(KEY_MAP[k], 100, 0, true); }
+});
+window.addEventListener("keyup", ev => {
+  const k = ev.key.toLowerCase();
+  if (KEY_MAP[k] && keyDownSet.has(k)){ keyDownSet.delete(k); noteOff(KEY_MAP[k], true); }
+});
+
+/* ---------- Live-Looper & MIDI-Datei-Folge ---------- */
+let loopRec = false, loopPlaying = false, loopStartMs = 0, loopLenMs = 0, loopEvents = [], loopPlayTimer = null;
+
+function updateLoopUi(){
+  const badge = $("loopState");
+  if (loopRec){ badge.className = "loop-badge rec"; badge.textContent = "Aufnahme"; $("loopRecBtn").textContent = "Beenden"; }
+  else if (loopPlaying){ badge.className = "loop-badge play"; badge.textContent = "Läuft"; $("loopRecBtn").textContent = $("loopOverdub").checked ? "Overdub" : "Neu"; }
+  else { badge.className = "loop-badge"; badge.textContent = "Bereit"; $("loopRecBtn").textContent = "Aufnahme"; }
+  const hasLoop = loopEvents.length > 0 && loopLenMs > 0;
+  $("loopPlayBtn").disabled = !hasLoop;
+  $("loopPlayBtn").textContent = loopPlaying ? "Stoppen" : "Wiedergabe";
+  $("loopClearBtn").disabled = !hasLoop && !loopRec;
+  $("loopExportBtn").disabled = !hasLoop;
+  $("loopInfo").textContent = hasLoop ? loopEvents.length + " Ereignisse · " + (loopLenMs / 1000).toFixed(1).replace(".", ",") + " s" : "Keine Schleife aufgenommen (0 Ereignisse)";
+}
+
+function recordLoopEvent(ev){
+  if (!loopRec) return;
+  const now = performance.now();
+  if (!loopStartMs) loopStartMs = now;
+  const rel = loopLenMs > 0 ? ((now - loopStartMs) % loopLenMs) : (now - loopStartMs);
+  loopEvents.push({ ...ev, t: Math.max(0, Math.round(rel)) });
+  loopEvents.sort((a, b) => a.t - b.t);
+  updateLoopUi();
+}
+
+function stopLoopPlayback(){
+  loopPlaying = false;
+  if (loopPlayTimer){ clearTimeout(loopPlayTimer); loopPlayTimer = null; }
+  updateLoopUi();
+}
+function startLoopPlayback(){
+  if (!loopEvents.length || loopLenMs <= 0) return;
+  initAudio(); stopLoopPlayback(); loopPlaying = true; updateLoopUi();
+  const runCycle = () => {
+    if (!loopPlaying) return;
+    loopEvents.forEach(ev => setTimeout(() => {
+      if (!loopPlaying) return;
+      if (ev.kind === "on") rawNoteOn(ev.note, ev.vel || 90, ev.ch || 0, false, true, true);
+      else if (ev.kind === "off") rawNoteOff(ev.note, false, true, true);
+      else if (ev.kind === "chord") triggerChord(ev.note, ev.vel || 90, ev.ch || 0, ev.qual || null, null, false);
+    }, ev.t));
+    loopPlayTimer = setTimeout(runCycle, loopLenMs);
+  };
+  runCycle();
+}
+
+$("loopRecBtn").addEventListener("click", () => {
+  initAudio();
+  if (!loopRec){
+    if (!loopLenMs || !$("loopOverdub").checked){ loopEvents = []; loopLenMs = 0; }
+    loopRec = true; loopStartMs = performance.now();
+    if (loopLenMs > 0 && !loopPlaying) startLoopPlayback();
+  } else {
+    loopRec = false;
+    const el = Math.max(400, Math.round(performance.now() - loopStartMs));
+    if (loopLenMs === 0) loopLenMs = el;
+    if (loopEvents.length > 0 && !loopPlaying) startLoopPlayback();
+  }
+  updateLoopUi();
+});
+$("loopPlayBtn").addEventListener("click", () => loopPlaying ? stopLoopPlayback() : startLoopPlayback());
+$("loopClearBtn").addEventListener("click", () => { loopRec = false; stopLoopPlayback(); loopEvents = []; loopLenMs = 0; updateLoopUi(); });
+$("loopExportBtn").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, lengthMs: loopLenMs, events: loopEvents }, null, 2)], { type: "application/json" }));
+  a.download = "midi-jo-h-loop.json"; a.click();
+});
+$("loopImportBtn").addEventListener("click", () => $("loopFile").click());
+$("loopFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.events)) throw new Error("Ungültig");
+    stopLoopPlayback(); loopRec = false; loopEvents = data.events;
+    loopLenMs = parseInt(data.lengthMs, 10) || Math.max(500, ...loopEvents.map(x => (x.t || 0) + 400));
+    updateLoopUi();
+  } catch(err){ showMsg("Loop-Datei ungültig."); }
+});
+updateLoopUi();
+
+let midSeqNotes = [], midSeqIdx = 0;
+const midSeqActiveNoteByTrigger = new Map();
+
+function parseStandardMidiFile(arrayBuffer){
+  const dv = new DataView(arrayBuffer), u8 = new Uint8Array(arrayBuffer);
+  const str4 = off => String.fromCharCode(u8[off], u8[off+1], u8[off+2], u8[off+3]);
+  if (arrayBuffer.byteLength < 14 || str4(0) !== "MThd") throw new Error("Keine gültige MIDI-Datei (MThd fehlt)");
+  const headerLen = dv.getUint32(4, false), numTracks = dv.getUint16(10, false);
+  let pos = 8 + headerLen; const collected = [];
+  const readVar = () => {
+    let v = 0;
+    for (let k = 0; k < 4 && pos < u8.length; k++){ const b = u8[pos++]; v = (v << 7) | (b & 0x7F); if (!(b & 0x80)) break; }
+    return v;
+  };
+  for (let trk = 0; trk < numTracks && pos + 8 <= u8.length; trk++){
+    const tlen = dv.getUint32(pos + 4, false); pos += 8;
+    const tend = Math.min(u8.length, pos + tlen);
+    let rs = 0, tick = 0;
+    while (pos < tend){
+      tick += readVar(); if (pos >= tend) break;
+      let b = u8[pos]; if (b & 0x80){ rs = b; pos++; } else b = rs;
+      if (!b) continue;
+      if (b === 0xFF){ if (pos >= tend) break; const mt = u8[pos++]; const ml = readVar(); if (mt === 0x2F){ pos = tend; break; } pos = Math.min(tend, pos + ml); }
+      else if (b === 0xF0 || b === 0xF7){ const sl = readVar(); pos = Math.min(tend, pos + sl); }
+      else {
+        const cmd = b & 0xF0, ch = b & 15, d1 = pos < tend ? u8[pos++] : 0;
+        const d2 = (cmd === 0xC0 || cmd === 0xD0) ? 0 : (pos < tend ? u8[pos++] : 0);
+        if (cmd === 0x90 && d2 > 0) collected.push({ note: d1 & 127, vel: d2 & 127, ch, tick, trk });
+      }
+    }
+    pos = tend;
+  }
+  collected.sort((a, b) => (a.tick - b.tick) || (a.trk - b.trk));
+  return collected.map(({ note, vel, ch }) => ({ note, vel, ch }));
+}
+
+function updateMidSeqUi(){
+  const en = $("midSeqActive").checked && midSeqNotes.length > 0;
+  $("midSeqBadge").className = en ? "loop-badge play" : "loop-badge";
+  $("midSeqBadge").textContent = en ? "Aktiv" : (midSeqNotes.length ? "Bereit" : "Aus");
+  $("midSeqResetBtn").disabled = midSeqNotes.length === 0;
+  $("midSeqPosInfo").textContent = midSeqNotes.length ? ("Ton " + Math.min(midSeqIdx + 1, midSeqNotes.length) + " / " + midSeqNotes.length) : "Ton 0 / 0";
+}
+function advanceMidSeqIndex(){
+  if (!midSeqNotes.length) return;
+  midSeqIdx = $("midSeqLoop").value === "clamp" ? Math.min(midSeqNotes.length - 1, midSeqIdx + 1) : (midSeqIdx + 1) % midSeqNotes.length;
+}
+
+$("midSeqFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const parsed = parseStandardMidiFile(await f.arrayBuffer());
+    if (!parsed.length) throw new Error("Keine Noten gefunden");
+    midSeqNotes = parsed; midSeqIdx = 0; midSeqActiveNoteByTrigger.clear();
+    $("midSeqActive").checked = true; $("midSeqClearBtn").hidden = false;
+    $("midSeqInfo").textContent = f.name + " · " + midSeqNotes.length + " Noten";
+    updateMidSeqUi();
+  } catch(err){ $("midSeqInfo").textContent = "Fehler: " + (err?.message || err); }
+});
+$("midSeqClearBtn").addEventListener("click", () => {
+  midSeqNotes = []; midSeqIdx = 0; midSeqActiveNoteByTrigger.clear();
+  $("midSeqActive").checked = false; $("midSeqFile").value = ""; $("midSeqClearBtn").hidden = true;
+  $("midSeqInfo").textContent = "Keine MIDI-Datei geladen"; updateMidSeqUi();
+});
+$("midSeqResetBtn").addEventListener("click", () => { midSeqIdx = 0; updateMidSeqUi(); });
+$("midSeqActive").addEventListener("change", updateMidSeqUi);
+$("midSeqLoop").addEventListener("change", updateMidSeqUi);
+updateMidSeqUi();
+
+/* ---------- UI-Controls & Setup Export/Import ---------- */
+$("connectBtn").addEventListener("click", connectBle);
+$("reconnectBtn").addEventListener("click", reconnectBle);
+$("disconnectBtn").addEventListener("click", disconnectBle);
+$("panicBtn").addEventListener("click", panic);
+$("maxDur").addEventListener("input", updateMaxDurLabel);
+$("vol").addEventListener("input", setVolume);
+$("reverbAmt").addEventListener("input", setReverb);
+$("delayMix").addEventListener("input", setDelay);
+$("delayTime").addEventListener("input", setDelay);
+$("delayFb").addEventListener("input", setDelay);
+$("sound").addEventListener("change", e => { sound = e.target.value; });
+$("synthEnabled").addEventListener("change", e => { if (!e.target.checked) stopAll(true); });
+$("sustainBtn").addEventListener("click", () => { initAudio(); setSustain(!sustain); });
+$("scalePresetSelect").addEventListener("change", renderHandpanPads);
+$("logFilterSel").addEventListener("change", rerenderLog);
+$("pauseLogBtn").addEventListener("click", () => {
+  logPaused = !logPaused;
+  $("pauseLogBtn").textContent = logPaused ? "Weiter" : "Pause";
+  if (!logPaused) rerenderLog();
+});
+$("clearLogBtn").addEventListener("click", () => { logStore.length = 0; $("log").innerHTML = "<li><span>Verlauf geleert</span></li>"; });
+$("exportLogBtn").addEventListener("click", () => {
+  const txt = logStore.slice().reverse().map(x => `[${x.ts}] ${x.text}`).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+  a.download = "midi-jo-h-log.txt"; a.click();
+});
+
+$("themeSel").addEventListener("change", e => { document.documentElement.setAttribute("data-theme", e.target.value); draw(0); });
+$("rangeSel").addEventListener("change", e => {
+  const [l, h] = e.target.value.split(",").map(Number);
+  LOW = l; HIGH = h; energy = new Float32Array(HIGH - LOW + 1); draw(0);
+});
+$("scaleSel").addEventListener("change", () => draw(0));
+$("fsBtn").addEventListener("click", () => {
+  if (!document.fullscreenElement) $("stage").requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+$("testBtn").addEventListener("click", () => {
+  initAudio();
+  const seq = $("scaleSel").value === "dkurd" ? [62, 69, 70, 72, 74, 77, 81] : [60, 64, 67, 72, 76];
+  seq.forEach((n, i) => setTimeout(() => { noteOn(n, 95, 0, true); setTimeout(() => noteOff(n, true), 220); }, i * 160));
+});
+
+$("exportCfgBtn").addEventListener("click", () => {
+  const cfg = {
+    theme: $("themeSel").value, range: $("rangeSel").value, scale: $("scaleSel").value,
+    sound: $("sound").value === "sf2" ? "harp" : $("sound").value,
+    maxDur: $("maxDur").value, ignoreNoteOff: $("ignoreNoteOff").checked,
+    chordMode: $("chordMode").value, chordStyle: $("chordStyle").value,
+    strumMs: $("strumMs").value, strumDown: $("strumDown").checked,
+    vol: $("vol").value, reverbAmt: $("reverbAmt").value,
+    delayMix: $("delayMix").value, delayTime: $("delayTime").value, delayFb: $("delayFb").value,
+    transpose: $("transpose").value, velCurve: $("velCurve").value, sfFollow: $("sfFollow").checked,
+    wsHost: $("wsHost").value, baud: $("baudSel").value
+  };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" }));
+  a.download = "midi-jo-h-setup.json"; a.click();
+});
+$("importCfgBtn").addEventListener("click", () => $("cfgFile").click());
+$("cfgFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const cfg = JSON.parse(await f.text());
+    if (cfg.theme){ $("themeSel").value = cfg.theme; document.documentElement.setAttribute("data-theme", cfg.theme); }
+    if (cfg.range){ $("rangeSel").value = cfg.range; $("rangeSel").dispatchEvent(new Event("change")); }
+    if (cfg.scale) $("scaleSel").value = cfg.scale;
+    if (cfg.sound && cfg.sound !== "sf2"){ $("sound").value = cfg.sound; sound = cfg.sound; }
+    if (cfg.maxDur !== undefined){ $("maxDur").value = cfg.maxDur; updateMaxDurLabel(); }
+    if (cfg.ignoreNoteOff !== undefined) $("ignoreNoteOff").checked = cfg.ignoreNoteOff;
+    if (cfg.chordMode) $("chordMode").value = cfg.chordMode;
+    if (cfg.chordStyle) $("chordStyle").value = cfg.chordStyle;
+    if (cfg.strumMs !== undefined){ $("strumMs").value = cfg.strumMs; updateStrumLabel(); }
+    if (cfg.strumDown !== undefined) $("strumDown").checked = cfg.strumDown;
+    if (cfg.vol !== undefined){ $("vol").value = cfg.vol; setVolume(); }
+    if (cfg.reverbAmt !== undefined){ $("reverbAmt").value = cfg.reverbAmt; setReverb(); }
+    if (cfg.delayMix !== undefined) $("delayMix").value = cfg.delayMix;
+    if (cfg.delayTime !== undefined) $("delayTime").value = cfg.delayTime;
+    if (cfg.delayFb !== undefined) $("delayFb").value = cfg.delayFb;
+    setDelay();
+    if (cfg.transpose !== undefined) $("transpose").value = cfg.transpose;
+    if (cfg.velCurve) $("velCurve").value = cfg.velCurve;
+    if (cfg.sfFollow !== undefined) $("sfFollow").checked = cfg.sfFollow;
+    if (cfg.wsHost) $("wsHost").value = cfg.wsHost;
+    if (cfg.baud) $("baudSel").value = cfg.baud;
+    draw(0);
+    logLine("Setup geladen: " + f.name, true);
+  } catch(err){ showMsg("Setup-Datei ungültig."); }
+});
+
+/* ---------- Ein-/Ausklappen & Linux-Hilfe ---------- */
+function setBoxCollapsed(box, collapsed){
+  if (!box) return;
+  box.classList.toggle("collapsed", collapsed);
+  const btn = box.querySelector(".collapse-btn");
+  if (btn){ btn.textContent = collapsed ? "+" : "–"; btn.setAttribute("aria-expanded", String(!collapsed)); }
+}
+document.querySelectorAll(".panel .box").forEach(box => {
+  const btn = box.querySelector(".collapse-btn");
+  const head = box.querySelector(".box-head");
+  if (btn) btn.addEventListener("click", ev => { ev.stopPropagation(); setBoxCollapsed(box, !box.classList.contains("collapsed")); });
+  if (head) head.addEventListener("click", ev => { if (!ev.target.closest("button,select,input")) setBoxCollapsed(box, !box.classList.contains("collapsed")); });
+});
+$("collapseAllBtn").addEventListener("click", () => document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, true)));
+$("expandAllBtn").addEventListener("click", () => document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, false)));
+
+function toggleLinuxHelp(){
+  const open = $("linuxHelpGrid").hidden;
+  $("linuxHelpGrid").hidden = !open;
+  $("linuxHelpBtn").textContent = open ? "–" : "+";
+  $("linuxHelpBtn").setAttribute("aria-expanded", String(open));
+}
+$("linuxHelpHead").addEventListener("click", toggleLinuxHelp);
+$("linuxHelpBtn").addEventListener("click", ev => { ev.stopPropagation(); toggleLinuxHelp(); });
+
+/* ---------- Start ---------- */
+window.addEventListener("resize", resize);
+updateMaxDurLabel();
+renderHandpanPads();
+renderPianoKeyboard();
+resize();
+
+(async () => {
+  try {
+    const saved = await idbOp("readonly", s => s.get("lastSf2"));
+    if (saved && saved.buf){
+      await applySfBuffer(saved.name, saved.buf, false);
+      $("sfInfo").textContent += " (aus Speicher)";
+    }
+  } catch(e){}
+})();
+</script>
+</body>
+</html>
