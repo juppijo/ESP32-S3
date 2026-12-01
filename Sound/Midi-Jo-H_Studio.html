@@ -1,0 +1,2513 @@
+<!doctype html>
+<html lang="de" data-theme="abyss">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midi-Jo-H – Harfen-Studio (BLE, WLAN, USB)</title>
+<style>
+:root{
+  --bg:#0f2238; --bg2:#10263e; --card:rgba(24,55,87,.52); --line:#2b4f75;
+  --text:#e9eff5; --muted:#9db3c9; --accent:#dca94a; --accent-fg:#241804;
+  --signal:#ff6a57; --ok:#6fd1a4; --string:rgba(220,169,74,.32); --string-c:rgba(220,169,74,.75);
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+[data-theme="light"]{
+  --bg:#f3f5f8; --bg2:#e6ebf2; --card:#ffffff; --line:#c8d3e0;
+  --text:#182433; --muted:#52657a; --accent:#b87d19; --accent-fg:#ffffff;
+  --signal:#d94432; --ok:#1e8e5a; --string:rgba(24,36,51,.18); --string-c:rgba(184,125,25,.65);
+}
+[data-theme="amber"]{
+  --bg:#14100c; --bg2:#1d1610; --card:rgba(42,31,22,.62); --line:#4d3927;
+  --text:#f5eadc; --muted:#b89f84; --accent:#e89b3c; --accent-fg:#241302;
+  --signal:#ff5947; --ok:#78c98e; --string:rgba(232,155,60,.26); --string-c:rgba(232,155,60,.75);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.45;transition:background .2s,color .2s}
+body{min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:min(1220px,100%);margin:0 auto;padding:18px}
+
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+h1{font-family:var(--serif);font-weight:700;font-size:clamp(1.6rem,3.5vw,2.35rem);margin:0;letter-spacing:-.01em}
+.sub{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.dot{width:9px;height:9px;border-radius:50%;background:#6b7f94;flex:none}
+.status.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.status.busy .dot{background:var(--accent)}
+.status.err .dot{background:var(--signal)}
+
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;padding:9px 16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover:not(:disabled){border-color:var(--muted)}
+.btn.danger{border-color:rgba(255,106,87,.55);color:var(--signal)}
+.btn.sm{padding:6px 11px;font-size:.85rem;border-radius:8px}
+.btn[hidden]{display:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stage{position:relative;margin-top:14px;border-radius:16px;background:linear-gradient(180deg,var(--bg2),var(--bg));border:1px solid var(--line);overflow:hidden}
+canvas{display:block;width:100%;height:clamp(240px,42vh,410px);touch-action:none;cursor:pointer}
+.stage:fullscreen{border-radius:0;display:flex;flex-direction:column}
+.stage:fullscreen canvas{height:100vh;flex:1}
+
+.hud-top{position:absolute;left:16px;right:16px;top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+.hud-top > *{pointer-events:auto}
+.pill-group{display:flex;gap:6px;flex-wrap:wrap;background:rgba(15,34,56,.75);backdrop-filter:blur(6px);padding:4px;border-radius:10px;border:1px solid var(--line)}
+[data-theme="light"] .pill-group{background:rgba(255,255,255,.82)}
+.pill-group select{border:0;background:transparent;padding:4px 8px;font-size:.82rem;cursor:pointer}
+
+.now{position:absolute;left:20px;bottom:14px;pointer-events:none}
+.now .n{font-family:var(--serif);font-weight:700;font-size:clamp(2.6rem,7vw,4.6rem);line-height:1;color:var(--text)}
+.now .d{color:var(--muted);font-size:.9rem;min-height:1.3em;margin-top:2px}
+.active-notes{position:absolute;right:18px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%;pointer-events:none}
+.badge{background:var(--accent);color:var(--accent-fg);font-weight:600;font-size:.8rem;padding:3px 9px;border-radius:999px}
+
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:14px;margin-top:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}
+.box-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.box-head-right{display:flex;align-items:center;gap:6px}
+.box h2{font-family:var(--serif);font-size:1.05rem;margin:0;font-weight:600}
+.collapse-btn{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:2px 8px;font-size:.82rem;line-height:1.3;cursor:pointer}
+.collapse-btn:hover{color:var(--text);border-color:var(--muted)}
+.box.collapsed > *:not(.box-head){display:none!important}
+.box.collapsed .box-head{margin-bottom:0}
+
+label{display:block;color:var(--muted);font-size:.84rem;margin:9px 0 4px}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1}
+select,input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:.9rem}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+.val-tag{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;float:right}
+
+.file{width:100%;color:var(--muted);font-size:.85rem}
+.file::file-selector-button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-right:8px;cursor:pointer;font:inherit}
+.sfinfo{color:var(--muted);font-size:.8rem;margin:5px 0 7px;word-break:break-word}
+
+.check{display:flex;align-items:center;gap:9px;margin-top:9px;color:var(--text);font-size:.88rem;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:4px}
+.stat-card{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.14);border:1px solid rgba(128,128,128,.16)}
+.stat-card b{display:block;font-family:var(--serif);font-size:1.35rem;font-weight:600;font-variant-numeric:tabular-nums}
+.stat-card span{color:var(--muted);font-size:.8rem}
+
+.log{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;font-size:.85rem}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+.log li:last-child{border:0}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.log .on{color:var(--accent);font-weight:600}
+
+.chord-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chord-btn{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 13px;font-weight:600;cursor:pointer;font-size:.88rem;transition:transform .08s,border-color .15s,background .15s}
+.chord-btn:hover{border-color:var(--accent)}
+.chord-btn.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);transform:translateY(-1px)}
+.loop-badge{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.loop-badge.rec{border-color:var(--signal);color:var(--signal);font-weight:700}
+.loop-badge.play{border-color:var(--ok);color:var(--ok);font-weight:700}
+.msg{margin-top:12px;padding:11px 14px;border-radius:11px;border:1px solid var(--signal);color:var(--text);background:rgba(255,106,87,.12);font-size:.9rem}
+.msg[hidden]{display:none}
+footer{margin-top:auto;padding:16px;color:var(--muted);font-size:.82rem;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.crow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}
+.crow > label{margin:0;min-width:7.4rem}
+.crow input[type=range]{flex:1;min-width:110px;width:auto}
+.crow select,.crow input[type=number]{width:auto;flex:1;min-width:120px}
+.crow .val{min-width:3.6rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.btn.sel{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.seg{display:inline-flex}
+.seg .btn{border-radius:0;margin-left:-1px}
+.seg .btn:first-child{border-radius:8px 0 0 8px;margin-left:0}
+.seg .btn:last-child{border-radius:0 8px 8px 0}
+input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:.9rem;min-width:0}
+.hostin{width:9.5rem;padding:6px 10px;font-size:.85rem}
+.term{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:8px 10px;height:12rem;overflow:auto;white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Consolas,monospace;color:var(--muted)}
+.termform{display:flex;gap:8px;margin-top:8px}
+.termform input{flex:1}
+.box.wide{grid-column:1/-1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Midi-Jo-H</h1>
+      <p class="sub">Harfen-Studio: Bluetooth, WLAN &amp; Web-MIDI</p>
+    </div>
+    <div class="toolbar">
+      <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">BLE: nicht verbunden</span></div>
+      <div class="status" id="wifiStatus" role="status" aria-live="polite"><span class="dot"></span><span id="wifiStatusText">WLAN: nicht verbunden</span></div>
+      <button class="btn" id="connectBtn">BLE-Harfe verbinden</button>
+      <button class="btn ghost" id="reconnectBtn" hidden>Erneut verbinden</button>
+      <button class="btn ghost" id="disconnectBtn" hidden>Trennen</button>
+      <input type="text" id="wifiHost" class="hostin" placeholder="192.168.4.1" aria-label="Adresse der Harfe im WLAN" title="Adresse der Harfe (Standard 192.168.4.1)">
+      <button class="btn" id="wifiConnectBtn">WLAN-Harfe verbinden</button>
+      <button class="btn ghost" id="wifiDisconnectBtn" hidden>WLAN trennen</button>
+      <button class="btn ghost sm" id="serialBtn" title="Harfe per USB-Kabel (Web Serial) lesen">USB-Serial</button>
+      <button class="btn ghost sm" id="usbMidiBtn" title="USB- oder virtuelle MIDI-Ports (z. B. MIDIberry / QSynth) aktivieren">USB-MIDI</button>
+      <button class="btn ghost sm danger" id="panicBtn" title="Alle hängenden Töne sofort stoppen (Esc)">Stopp</button>
+      <button class="btn ghost sm" id="collapseAllBtn" title="Alle Kästchen einklappen">Alle zu</button>
+      <button class="btn ghost sm" id="expandAllBtn" title="Alle Kästchen ausklappen">Alle auf</button>
+      <select id="themeSel" aria-label="Farbschema" style="width:auto;padding:6px 10px;font-size:.85rem">
+        <option value="abyss">Tiefsee</option>
+        <option value="amber">Bernstein</option>
+        <option value="light">Hell</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <section class="stage" id="stage" aria-label="Tonfeld">
+    <canvas id="cv" aria-label="Jeder Strahl steht für einen Ton. Tippen oder Ziehen spielt Töne."></canvas>
+    <div class="hud-top">
+      <div class="pill-group">
+        <select id="rangeSel" aria-label="Tonbereich">
+          <option value="36,96">C2 – C7 (Voll)</option>
+          <option value="48,84" selected>C3 – C6 (Harfe)</option>
+          <option value="48,96">C3 – C7</option>
+          <option value="24,108">C1 – C8 (Piano)</option>
+        </select>
+        <select id="scaleSel" aria-label="Skalenfilter">
+          <option value="all">Alle Töne (Chromatisch)</option>
+          <option value="dkurd">D-Moll Kurd (D E F G A Bb C)</option>
+          <option value="cmaj">C-Dur / A-Moll (Weiße Tasten)</option>
+          <option value="penta">C-Dur Pentatonik</option>
+        </select>
+      </div>
+      <div class="pill-group">
+        <button class="btn ghost sm" id="fsBtn" style="border:0">Vollbild</button>
+      </div>
+    </div>
+    <div class="now">
+      <div class="n" id="nowNote">–</div>
+      <div class="d" id="nowInfo">Tippe ins Feld, nutze die Tastatur (A–L) oder verbinde die Harfe</div>
+    </div>
+    <div class="active-notes" id="activeBadges"></div>
+  </section>
+
+  <div class="panel">
+    <!-- Kasten 1: Klang & SoundFont -->
+    <div class="box">
+      <div class="box-head"><h2>Klang &amp; SoundFont (.sf2)</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <label for="sound">Klangerzeuger</label>
+      <select id="sound">
+        <option value="harp">Konzertharfe (Synthese)</option>
+        <option value="handpan">Handpan / D-Kurd</option>
+        <option value="bell">Klangschale / Glocke</option>
+        <option value="marimba">Marimba</option>
+        <option value="organ">Warme Orgel</option>
+        <option value="sf2" disabled>SoundFont (.sf2)</option>
+      </select>
+
+      <label for="sfFile">SoundFont laden (.sf2 – wird lokal gemerkt)</label>
+      <div class="row">
+        <input type="file" id="sfFile" class="file" accept=".sf2">
+        <button class="btn ghost sm" id="sfClearBtn" hidden title="Gespeicherten SoundFont entfernen" style="flex:0 0 auto">×</button>
+      </div>
+      <div class="sfinfo" id="sfInfo">Keine Datei geladen (auch per Drag &amp; Drop möglich)</div>
+      <select id="sfPreset" disabled aria-label="SoundFont-Instrument"></select>
+      <label class="check"><input type="checkbox" id="sfFollow" checked> Program-Change der Harfe folgen</label>
+
+      <label for="maxDur">Max. Tondauer / Ausklang <span class="val-tag" id="maxDurVal">4,5 s</span></label>
+      <input type="range" id="maxDur" min="0.5" max="15" step="0.5" value="4.5">
+      <label class="check"><input type="checkbox" id="ignoreNoteOff" checked> Kurze Note-Offs ausklingen lassen (Harfen-Modus)</label>
+
+      <label for="vol">Lautstärke <span class="val-tag" id="volVal">75 %</span></label>
+      <input type="range" id="vol" min="0" max="100" value="75">
+
+      <label for="reverbAmt">Raumhall <span class="val-tag" id="revVal">45 %</span></label>
+      <input type="range" id="reverbAmt" min="0" max="100" value="45">
+
+      <label for="delayMix">Stereo-Delay (Echo) <span class="val-tag" id="delayMixVal">22 %</span></label>
+      <input type="range" id="delayMix" min="0" max="100" value="22">
+
+      <div class="row">
+        <div>
+          <label for="delayTime">Echo-Zeit <span class="val-tag" id="delayTimeVal">340 ms</span></label>
+          <input type="range" id="delayTime" min="80" max="900" step="10" value="340">
+        </div>
+        <div>
+          <label for="delayFb">Rückwurf <span class="val-tag" id="delayFbVal">38 %</span></label>
+          <input type="range" id="delayFb" min="0" max="80" step="2" value="38">
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost sm" id="testBtn">Klangtest (Arpeggio)</button>
+        <button class="btn ghost sm" id="sustainBtn">Haltepedal: Aus</button>
+      </div>
+    </div>
+
+    <!-- Kasten 2: MIDI-Anpassung & Status -->
+    <div class="box">
+      <div class="box-head"><h2>Harfe &amp; MIDI-Steuerung</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="row">
+        <div>
+          <label for="transpose">Transponieren (Halbtöne)</label>
+          <input type="number" id="transpose" min="-24" max="24" value="0">
+        </div>
+        <div>
+          <label for="velCurve">Anschlagdynamik</label>
+          <select id="velCurve">
+            <option value="normal" selected>Natürlich</option>
+            <option value="soft">Weich (lauter bei sanftem Spiel)</option>
+            <option value="fixed">Fest (immer Stärke 100)</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="midiInSel">Zusätzlicher MIDI-Eingang (USB / Virtuell)</label>
+      <select id="midiInSel" disabled>
+        <option value="">Klicke oben auf „USB-MIDI“ zum Scannen</option>
+      </select>
+
+      <label for="midiOutSel">MIDI-Ausgang (Harfe an DAW / Synth weitergeben)</label>
+      <select id="midiOutSel" disabled>
+        <option value="">Klicke oben auf „USB-MIDI“ zum Scannen</option>
+      </select>
+      <label class="check"><input type="checkbox" id="muteLocal"> Browser-Klang stumm, solange ein Ausgang gewählt ist</label>
+      <label for="accMode">Begleitkanäle der Harfe (Metronom &amp; Groove auf Kanal 2 und 3)</label>
+      <select id="accMode">
+        <option value="click" selected>Als Klick im Browser</option>
+        <option value="mute">Im Browser stumm</option>
+        <option value="synth">Wie normale Töne spielen</option>
+      </select>
+      <div class="sfinfo">Gilt nur, solange die Harfe selbst nicht auf Kanal 2 oder 3 spielt. Den Kanal der Harfe kennt die Seite aus dem Status (WLAN, oder USB mit Textantworten).</div>
+
+      <div class="stats" style="margin-top:12px">
+        <div class="stat-card"><b id="sNotes">0</b><span>Töne gespielt</span></div>
+        <div class="stat-card"><b id="sVel">–</b><span>Stärke / Kanal</span></div>
+        <div class="stat-card"><b id="sProg">–</b><span>Programm / CC</span></div>
+        <div class="stat-card"><b id="sBend">0 ct</b><span>Pitch-Bend</span></div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost sm" id="exportCfgBtn">Setup speichern</button>
+        <button class="btn ghost sm" id="importCfgBtn">Setup laden</button>
+        <input type="file" id="cfgFile" accept=".json" hidden>
+      </div>
+    </div>
+
+    <!-- USB-Serial (Web Serial): rohe MIDI-Bytes der Harfe per Kabel -->
+    <div class="box">
+      <div class="box-head"><h2>USB-Serial (ESP32-Kabel)</h2><div class="box-head-right"><span class="loop-badge" id="serBadge">Getrennt</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="sfinfo">Liest die rohen MIDI-Bytes, die die Harfe über das USB-Kabel sendet. Funktioniert in jedem Harfen-Modus.</div>
+      <div class="crow"><label for="serBaud">Baudrate</label>
+        <select id="serBaud"><option value="115200" selected>115200 (Harfe)</option><option value="31250">31250 (klassisch MIDI)</option><option value="57600">57600</option><option value="38400">38400</option><option value="9600">9600</option></select></div>
+      <div class="crow"><label for="serParser">Stream-Parser</label>
+        <select id="serParser"><option value="smart" selected>MIDI + Textzeilen trennen (Harfe)</option><option value="raw">Rohes MIDI mit Running Status</option></select></div>
+      <div class="stats" style="margin:10px 0">
+        <div class="stat-card"><b id="serBytes">0</b><span>Bytes empfangen</span></div>
+        <div class="stat-card"><b id="serMsgs">0</b><span>MIDI-Nachrichten</span></div>
+        <div class="stat-card"><b id="serLines">0</b><span>Textzeilen</span></div>
+      </div>
+      <div class="sfinfo" id="serHex" style="font-family:ui-monospace,Consolas,monospace">Letzte Bytes: –</div>
+      <label class="check"><input type="checkbox" id="ignoreBend" checked> Pitch-Bend der Harfe ignorieren (sie sendet normalerweise keinen)</label>
+      <div class="crow"><button type="button" class="btn sm" id="serConnectBtn">USB-Serial verbinden</button><button type="button" class="btn ghost sm" id="serDisconnectBtn" disabled>Trennen</button></div>
+      <div class="sfinfo">Nur eine Quelle gleichzeitig nutzen (USB, WLAN oder BLE), sonst klingt alles doppelt. Beim Öffnen startet manches ESP32-Board neu. Unter Linux: Benutzer in die Gruppe <code>dialout</code> aufnehmen, und der Port darf nicht vom Arduino-Monitor belegt sein. Befehle über USB brauchen <code>SERIAL_COMMANDS 1</code> und für Antworten <code>DEBUG_TEXT 1</code> in <code>Config.h</code>.</div>
+    </div>
+
+    <!-- Harfe per WLAN: Spielart -->
+    <div class="box">
+      <div class="box-head"><h2>Harfe: Spielart</h2><div class="box-head-right"><span class="loop-badge" id="hMode">Aus</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="sfinfo" id="hInfo">Bedienung der Harfe per WLAN (Taster 2 beim Einschalten halten). Noch nicht verbunden.</div>
+      <div class="crow"><label>Klang</label>
+        <span class="seg" id="hSegSound"><button type="button" class="btn ghost sm" data-c="Sound1">Einzelton</button><button type="button" class="btn ghost sm" data-c="Sound2">Akkord</button><button type="button" class="btn ghost sm" data-c="Sound3">Power</button></span></div>
+      <div class="crow"><label>Akkord-Typ</label><button type="button" class="btn ghost sm" data-c="Accord">Weiter</button><span class="val" id="hAccV"></span></div>
+      <div class="crow"><label>Optionen</label>
+        <button type="button" class="btn ghost sm" data-t="moll" data-c="Moll">Moll</button>
+        <button type="button" class="btn ghost sm" data-t="dis" data-c="Dis1" data-c0="Dis0">Halbton hoch</button>
+        <button type="button" class="btn ghost sm" data-t="ring" data-c="Ring">Ausklingen</button>
+        <button type="button" class="btn ghost sm" data-t="veldyn" data-c="VelDyn">Dynamik</button></div>
+      <div class="crow"><label for="hVel">Anschlag</label><input type="range" id="hVel" min="1" max="127" value="127"><span class="val" id="hVelV"></span></div>
+      <div class="crow"><label for="hStrum">Akkord-Abstand</label><input type="range" id="hStrum" min="0" max="200" value="25"><span class="val" id="hStrumV"></span></div>
+    </div>
+
+    <!-- Harfe per WLAN: Tonart & Instrument -->
+    <div class="box">
+      <div class="box-head"><h2>Harfe: Tonart &amp; Instrument</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="crow"><label for="hTon">Tonart</label><select id="hTon"></select></div>
+      <div class="sfinfo" id="hTonList">Saiten: –</div>
+      <div class="crow"><label>Transponieren</label>
+        <button type="button" class="btn ghost sm" data-c="Trans-">−</button><span class="val" id="hTransV">0</span><button type="button" class="btn ghost sm" data-c="Trans+">+</button><button type="button" class="btn ghost sm" data-c="Trans0">0</button></div>
+      <div class="crow"><label for="hInst">Instrument</label><input type="number" id="hInst" min="0" max="127" value="0"><button type="button" class="btn ghost sm" id="hInstBtn">Setzen</button></div>
+      <div class="crow"><label for="hCh">MIDI-Kanal</label><select id="hCh"></select></div>
+    </div>
+
+    <!-- Harfe per WLAN: Rhythmus & Melodien -->
+    <div class="box">
+      <div class="box-head"><h2>Harfe: Rhythmus &amp; Melodien</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="crow"><button type="button" class="btn ghost sm" data-t="metro" data-c="Metro">Metronom</button><button type="button" class="btn ghost sm" data-t="grove" data-c="Grove">Groove</button><button type="button" class="btn ghost sm danger" data-c="Stop">Stopp</button></div>
+      <div class="crow"><button type="button" class="btn ghost sm" data-c="Melodie">Melodie</button><button type="button" class="btn ghost sm" data-c="Melo2">Melo 2</button><button type="button" class="btn ghost sm" data-c="Learn">Lernmodus</button></div>
+      <div class="crow"><label for="hBpm">Tempo</label><input type="range" id="hBpm" min="30" max="240" value="120"><span class="val" id="hBpmV"></span></div>
+      <div class="crow"><label>Haltezeit</label><button type="button" class="btn ghost sm" data-c="Ped-">−</button><span class="val" id="hHoldV"></span><button type="button" class="btn ghost sm" data-c="Ped+">+</button><button type="button" class="btn ghost sm" data-c="PedT">Alle Töne aus</button></div>
+    </div>
+
+    <!-- Harfe per WLAN: Sensor & System -->
+    <div class="box">
+      <div class="box-head"><h2>Harfe: Sensor &amp; System</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="crow"><label for="hZd">Zonenbreite</label><input type="range" id="hZd" min="1" max="9" step="0.1" value="2"><span class="val" id="hZdV"></span></div>
+      <div class="crow"><label for="hAb">Abstand (mm)</label><input type="range" id="hAb" min="0" max="400" value="50"><span class="val" id="hAbV"></span></div>
+      <div class="crow"><button type="button" class="btn ghost sm" data-c="Save">Speichern</button><button type="button" class="btn ghost sm" data-c="Load">Laden</button><button type="button" class="btn ghost sm" id="hStatusBtn">Status holen</button></div>
+      <div class="crow"><button type="button" class="btn ghost sm" id="hModeBtn">Modus wechseln</button><button type="button" class="btn ghost sm danger" id="hDefBtn">Werkseinstellung</button><button type="button" class="btn ghost sm danger" id="hResetBtn">Neustart</button></div>
+    </div>
+
+    <!-- Kasten 2b: Akkorde, Zupfen & Bordun -->
+    <div class="box">
+      <div class="box-head"><h2>Akkorde &amp; Begleitung</h2><div class="box-head-right"><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="row">
+        <div>
+          <label for="chordMode">Spielmodus</label>
+          <select id="chordMode">
+            <option value="single" selected>Einzelton (Harfe / Handpan)</option>
+            <option value="chord">Ein-Finger-Akkord (Gitarre)</option>
+            <option value="power">Quinte / Oktave (Kraftvoll)</option>
+          </select>
+        </div>
+        <div>
+          <label for="chordStyle">Akkordform</label>
+          <select id="chordStyle">
+            <option value="triad" selected>Dreiklang (Dur / Moll)</option>
+            <option value="sus2">Sus2 (Schwebend)</option>
+            <option value="sus4">Sus4 (Spannung)</option>
+            <option value="add9">Add9 (Harfen-Weite)</option>
+            <option value="six">6 (Sanft / Jazz)</option>
+            <option value="maj7">Maj7 / Min7 (Warm)</option>
+            <option value="dom7">7 (Dominant / Blues)</option>
+            <option value="nine">9 (Reichhaltig)</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="strumMs">Zupf-Verzögerung (Strumming) <span class="val-tag" id="strumVal">28 ms</span></label>
+      <input type="range" id="strumMs" min="0" max="120" step="4" value="28">
+
+      <label class="check"><input type="checkbox" id="strumDown"> Von hoch nach tief zupfen (Abwärts)</label>
+
+      <label>Schnell-Akkorde (Dur, Moll, 7 &amp; maj7)</label>
+      <div class="chord-bar" id="chordBar">
+        <button type="button" class="chord-btn" data-root="62" data-qual="m">Dm</button>
+        <button type="button" class="chord-btn" data-root="58" data-qual="M">Bb</button>
+        <button type="button" class="chord-btn" data-root="65" data-qual="M">F</button>
+        <button type="button" class="chord-btn" data-root="60" data-qual="M">C</button>
+        <button type="button" class="chord-btn" data-root="62" data-qual="M">D</button>
+        <button type="button" class="chord-btn" data-root="64" data-qual="m">Em</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="m">Gm</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="m">Am</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="M">A</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="M">G</button>
+        <button type="button" class="chord-btn" data-root="62" data-qual="m7">Dm7</button>
+        <button type="button" class="chord-btn" data-root="58" data-qual="maj7">Bbmaj7</button>
+        <button type="button" class="chord-btn" data-root="65" data-qual="maj7">Fmaj7</button>
+        <button type="button" class="chord-btn" data-root="60" data-qual="7">C7</button>
+        <button type="button" class="chord-btn" data-root="69" data-qual="7">A7</button>
+        <button type="button" class="chord-btn" data-root="67" data-qual="7">G7</button>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn ghost sm" id="droneBtn">Bordun (D2): Aus</button>
+        <button type="button" class="btn ghost sm" id="releaseChordsBtn">Akkorde stoppen</button>
+      </div>
+    </div>
+
+    <!-- Kasten 2c: Live-Looper -->
+    <div class="box">
+      <div class="box-head">
+        <h2>Live-Looper</h2>
+        <div class="box-head-right"><span class="loop-badge" id="loopState">Bereit</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn sm" id="loopRecBtn">Aufnahme</button>
+        <button type="button" class="btn ghost sm" id="loopPlayBtn" disabled>Wiedergabe</button>
+        <button type="button" class="btn ghost sm danger" id="loopClearBtn" disabled>Löschen</button>
+      </div>
+      <label class="check"><input type="checkbox" id="loopOverdub" checked> Overdub (weitere Schichten aufnehmen)</label>
+      <div class="sfinfo" id="loopInfo" style="margin-top:8px">Keine Schleife aufgenommen (0 Ereignisse)</div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn ghost sm" id="loopExportBtn" disabled>Loop speichern (.json)</button>
+        <button type="button" class="btn ghost sm" id="loopImportBtn">Loop laden</button>
+        <input type="file" id="loopFile" accept=".json" hidden>
+      </div>
+    </div>
+
+    <!-- Kasten 2d: MIDI-Datei-Folge (Step-by-Step bei jedem Ton) -->
+    <div class="box">
+      <div class="box-head">
+        <h2>MIDI-Datei bei jedem Ton</h2>
+        <div class="box-head-right"><span class="loop-badge" id="midSeqBadge">Aus</span><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
+      </div>
+      <label for="midSeqFile">Standard-MIDI-Datei (.mid / .midi) laden</label>
+      <div class="row">
+        <input type="file" id="midSeqFile" class="file" accept=".mid,.midi">
+        <button type="button" class="btn ghost sm" id="midSeqClearBtn" hidden title="MIDI-Datei entfernen" style="flex:0 0 auto">×</button>
+      </div>
+      <div class="sfinfo" id="midSeqInfo">Keine MIDI-Datei geladen</div>
+
+      <label class="check"><input type="checkbox" id="midSeqActive"> Jeden ankommenden Ton durch die MIDI-Noten ersetzen</label>
+      <div class="row">
+        <div>
+          <label for="midSeqStepMode">Fortschritt</label>
+          <select id="midSeqStepMode">
+            <option value="trigger" selected>Bei jedem Anschlag (Note-On)</option>
+            <option value="pair">Bei Anschlag &amp; Lösen</option>
+          </select>
+        </div>
+        <div>
+          <label for="midSeqLoop">Ende der Datei</label>
+          <select id="midSeqLoop">
+            <option value="loop" selected>Von vorn beginnen (Loop)</option>
+            <option value="clamp">Am letzten Ton bleiben</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" id="midSeqResetBtn" disabled>Position auf 1</button>
+        <span class="sfinfo" id="midSeqPosInfo" style="margin:0;text-align:right">Ton 0 / 0</span>
+      </div>
+    </div>
+
+    <!-- Kasten 3: MIDI-Protokoll -->
+    <div class="box">
+      <div class="box-head">
+        <h2>MIDI-Verlauf</h2>
+        <div class="box-head-right"><button class="btn ghost sm" id="clearLogBtn">Leeren</button><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div>
+      </div>
+      <ul class="log" id="log"><li><span>Bereit – warte auf MIDI-Signale</span></li></ul>
+    </div>
+
+    <!-- Befehle an die Harfe -->
+    <div class="box wide">
+      <div class="box-head"><h2>Harfe: Befehle</h2><div class="box-head-right"><button class="btn ghost sm" id="termClearBtn">Leeren</button><button type="button" class="collapse-btn" aria-expanded="true" title="Kästchen ein-/ausklappen">–</button></div></div>
+      <div class="term" id="termLog" role="log" aria-live="polite"></div>
+      <form class="termform" id="termForm" autocomplete="off"><input type="text" id="termCmd" placeholder="Befehl, z. B. Ton3, Sound2 oder Help" aria-label="Befehl an die Harfe"><button class="btn sm">Senden</button></form>
+    </div>
+  </div>
+</div>
+<footer>Funktioniert offline in Chrome/Edge (PC &amp; Android) per Web Bluetooth, WLAN (WebSocket) und USB-MIDI. Taste <b>Esc</b> stoppt alle Töne. Für WLAN-Harfe und MIDI-Ausgang diese Datei lokal öffnen (nicht über https).</footer>
+
+<script>
+"use strict";
+const SERVICE = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
+const CHAR    = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+const NAMES   = ["C","C#","D","D#","E","F","F#","G","G#","A","Bb","H"];
+const noteName = n => NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+const noteFreq = n => 440 * Math.pow(2, (n - 69) / 12);
+const $ = id => document.getElementById(id);
+let midiOutPort = null;
+
+/* ---------- Tonbereich & Skalen ---------- */
+let LOW = 48, HIGH = 84;
+const SCALES = {
+  all:   null,
+  dkurd: new Set([2, 4, 5, 7, 9, 10, 0]), // D, E, F, G, A, Bb, C
+  cmaj:  new Set([0, 2, 4, 5, 7, 9, 11]),
+  penta: new Set([0, 2, 4, 7, 9])
+};
+function inScale(n){
+  const set = SCALES[$("scaleSel").value];
+  return !set || set.has(((n % 12) + 12) % 12);
+}
+
+/* ---------- Web Audio & Synthesizer ---------- */
+let ac = null, master, dry, wet, reverbNode, comp;
+let sound = "harp", ccVol = 1, bend = 0, bendRange = 200, sustain = false;
+let rpnMsb = 127, rpnLsb = 127;
+const voices = new Map();
+
+const SOUNDS = {
+  harp:    { p: [["triangle",1,1],["sine",2,.38],["sine",3,.14],["sine",4,.05]], a:.005, d:2.8 },
+  handpan: { p: [["sine",1,1],["sine",2,.48],["sine",3,.28],["triangle",1.003,.15]], a:.008, d:3.2 },
+  bell:    { p: [["sine",1,1],["sine",2.756,.42],["sine",5.404,.22],["sine",8.93,.08]], a:.002, d:4.5 },
+  marimba: { p: [["sine",1,1],["sine",4,.32],["triangle",1,.15]], a:.003, d:.85 },
+  organ:   { p: [["sawtooth",1,.35],["sine",2,.3],["sine",0.5,.25]], a:.035, d:0, lp:1800 }
+};
+
+function initAudio(){
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain();
+  comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15;
+  dry = ac.createGain(); wet = ac.createGain();
+  reverbNode = ac.createConvolver();
+
+  const len = Math.floor(ac.sampleRate * 2.4), buf = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++){
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+  }
+  reverbNode.buffer = buf;
+
+  const delayNode = ac.createDelay(1.5);
+  delayNode.delayTime.value = 0.34;
+  const delayFbNode = ac.createGain();
+  delayFbNode.gain.value = 0.38;
+  const delayFilter = ac.createBiquadFilter();
+  delayFilter.type = "lowpass";
+  delayFilter.frequency.value = 2600;
+  const delayWet = ac.createGain();
+  delayWet.gain.value = 0.22;
+
+  delayNode.connect(delayFilter);
+  delayFilter.connect(delayFbNode);
+  delayFbNode.connect(delayNode);
+  delayFilter.connect(delayWet);
+
+  master.connect(dry);
+  master.connect(reverbNode);
+  master.connect(delayNode);
+  reverbNode.connect(wet);
+  dry.connect(comp);
+  wet.connect(comp);
+  delayWet.connect(comp);
+  comp.connect(ac.destination);
+  window.__midiJoHDelay = { delayNode, delayFbNode, delayWet };
+
+  setVolume();
+  setReverb();
+  setDelay();
+}
+
+function getMaxDur(){
+  return parseFloat($("maxDur").value) || 4.5;
+}
+function updateMaxDurLabel(){
+  const v = getMaxDur();
+  $("maxDurVal").textContent = v.toFixed(1).replace(".", ",") + " s";
+}
+
+function setVolume(){
+  const v = +$("vol").value;
+  $("volVal").textContent = v + " %";
+  const muteLocal = midiOutPort && $("muteLocal") && $("muteLocal").checked;
+  if (ac) master.gain.setTargetAtTime(muteLocal ? 0 : (v / 100) * ccVol * 0.9, ac.currentTime, 0.015);
+}
+function setReverb(){
+  const r = +$("reverbAmt").value;
+  $("revVal").textContent = r + " %";
+  if (ac){
+    const amt = r / 100;
+    dry.gain.setTargetAtTime(1 - amt * 0.35, ac.currentTime, 0.02);
+    wet.gain.setTargetAtTime(amt * 0.85, ac.currentTime, 0.02);
+  }
+}
+function setDelay(){
+  const mix = +$("delayMix").value;
+  const ms  = +$("delayTime").value;
+  const fb  = +$("delayFb").value;
+  $("delayMixVal").textContent = mix + " %";
+  $("delayTimeVal").textContent = ms + " ms";
+  $("delayFbVal").textContent = fb + " %";
+  if (ac && window.__midiJoHDelay){
+    const t = ac.currentTime;
+    window.__midiJoHDelay.delayWet.gain.setTargetAtTime((mix / 100) * 0.7, t, 0.02);
+    window.__midiJoHDelay.delayNode.delayTime.setTargetAtTime(ms / 1000, t, 0.02);
+    window.__midiJoHDelay.delayFbNode.gain.setTargetAtTime(Math.min(0.85, fb / 100), t, 0.02);
+  }
+}
+
+function mapVelocity(v){
+  const mode = $("velCurve").value;
+  if (mode === "fixed") return 100;
+  if (mode === "soft") return Math.round(Math.pow(v / 127, 0.65) * 127);
+  return v;
+}
+
+function scheduleMaxStop(n, timerId){
+  const v = voices.get(n);
+  if (v && v.maxTimer === timerId){
+    v.maxTimer = null;
+    stopNote(n, false, true);
+  }
+}
+
+function startNote(n, rawVel){
+  if (!ac) return;
+  stopNote(n, true, true);
+  const vel = mapVelocity(rawVel);
+  const maxDur = getMaxDur();
+
+  if (sound === "sf2") { sfNote(n, vel, maxDur); return; }
+
+  const t = ac.currentTime, f = noteFreq(n), S = SOUNDS[sound];
+  const amp = Math.pow(vel / 127, 1.25) * 0.42;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(amp, t + S.a);
+
+  if (S.d > 0){
+    const dur = Math.min(maxDur, S.d * (maxDur / 2.8) * Math.pow(2, -(n - 60) / 48));
+    g.gain.exponentialRampToValueAtTime(0.0008, t + S.a + dur);
+  } else {
+    g.gain.setTargetAtTime(amp * 0.72, t + S.a, 0.08);
+  }
+
+  let out = g;
+  if (S.lp){
+    const lp = ac.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = S.lp + vel * 8;
+    g.connect(lp);
+    out = lp;
+  }
+  out.connect(master);
+
+  const oscs = S.p.map(([type, ratio, lvl]) => {
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = type;
+    o.frequency.value = f * ratio;
+    o.detune.value = bend;
+    og.gain.value = lvl;
+    o.connect(og); og.connect(g);
+    o.start(t);
+    return o;
+  });
+
+  const timerId = setTimeout(() => scheduleMaxStop(n, timerId), maxDur * 1000);
+  voices.set(n, { g, oscs, held: true, pending: false, rel: Math.min(0.6, maxDur * 0.25), maxTimer: timerId, isSf2: false });
+}
+
+function stopNote(n, fast = false, force = false){
+  const v = voices.get(n);
+  if (!v) return;
+
+  if (fast){
+    if (v.maxTimer) clearTimeout(v.maxTimer);
+    const t = ac.currentTime;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setValueAtTime(Math.max(v.g.gain.value, 0.0001), t);
+    v.g.gain.setTargetAtTime(0.00001, t, 0.012);
+    v.oscs.forEach(o => { try { o.stop(t + 0.09); } catch(e){} });
+    voices.delete(n);
+    return;
+  }
+
+  if (!force && sustain){
+    v.pending = true;
+    v.held = false;
+    return;
+  }
+
+  // Im Harfen-Modus (kurze Note-Offs von Lichtschranken/Sensoren ignorieren) klingt der Ton bis zur Max-Dauer weich aus
+  if (!force && $("ignoreNoteOff").checked && sound !== "organ"){
+    v.held = false;
+    return;
+  }
+
+  if (v.maxTimer) clearTimeout(v.maxTimer);
+  const t = ac.currentTime;
+  const maxDur = getMaxDur();
+  const baseRel = Math.max(0.18, v.rel || 0.35);
+  const relTime = Math.min(maxDur, baseRel);
+  const tc = Math.max(0.06, relTime / 3.2);
+
+  v.g.gain.cancelScheduledValues(t);
+  v.g.gain.setValueAtTime(Math.max(v.g.gain.value, 0.0001), t);
+  v.g.gain.setTargetAtTime(0.00001, t, tc);
+  v.oscs.forEach(o => { try { o.stop(t + tc * 7 + 0.1); } catch(e){} });
+  voices.delete(n);
+}
+
+function stopAll(fast = false){
+  [...voices.keys()].forEach(n => stopNote(n, fast, true));
+}
+function panic(){
+  if (midiOutPort) for (let c = 0; c < 16; c++) { try { midiOutPort.send([0xB0 | c, 123, 0]); } catch (e) {} }
+  held.clear();
+  sustain = false;
+  $("sustainBtn").textContent = "Haltepedal: Aus";
+  stopAll(true);
+  renderBadges();
+  kick();
+}
+function setBend(c){
+  bend = c;
+  voices.forEach(v => v.oscs.forEach(o => { if (o.detune) o.detune.value = bend; }));
+  $("sBend").textContent = Math.round(bend) + " ct";
+}
+function setSustain(on){
+  sustain = on;
+  $("sustainBtn").textContent = "Haltepedal: " + (on ? "Ein" : "Aus");
+  if (!on) voices.forEach((v, n) => { if (v.pending) stopNote(n, false, true); });
+}
+
+/* ---------- SoundFont (.sf2) – repariert für Perkussive & Geloppte Presets ---------- */
+let sf = null, sfCur = 0, sfLogged = false;
+const tc2s = t => Math.pow(2, t / 1200);
+const inR = (r, v) => !r || (v >= r[0] && v <= r[1]);
+
+function parseSf2(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  const id = o => String.fromCharCode(u8[o], u8[o+1], u8[o+2], u8[o+3]);
+  if (buf.byteLength < 12 || id(0) !== "RIFF" || id(8) !== "sfbk") throw new Error("Keine gültige SF2-Datei");
+  const ch = {}; let smpl = null, ifil = 0, o = 12;
+  const end = Math.min(buf.byteLength, 8 + dv.getUint32(4, true));
+  while (o + 8 <= end){
+    const type = id(o), size = dv.getUint32(o + 4, true);
+    if (type === "LIST"){
+      const lt = id(o + 8), le = o + 8 + size; let p = o + 12;
+      while (p + 8 <= le){
+        const cid = id(p), cs = dv.getUint32(p + 4, true);
+        if (lt === "sdta" && cid === "smpl") smpl = { off: p + 8, len: cs };
+        else if (lt === "pdta") ch[cid] = { off: p + 8, len: cs };
+        else if (lt === "INFO" && cid === "ifil") ifil = dv.getUint16(p + 8, true);
+        p += 8 + cs + (cs & 1);
+      }
+    }
+    o += 8 + size + (size & 1);
+  }
+  if (ifil >= 3) throw new Error("SF3 (Ogg-komprimiert) wird nicht unterstützt – bitte SF2 nutzen");
+  if (!smpl || !ch.phdr || !ch.shdr || !ch.pgen || !ch.igen) throw new Error("SF2-Struktur unvollständig");
+
+  const recs = (c, sz, fn) => {
+    const r = [];
+    if (!ch[c]) return r;
+    for (let i = 0; i + sz <= ch[c].len; i += sz) r.push(fn(ch[c].off + i));
+    return r;
+  };
+  const str = p => {
+    let t = "";
+    for (let i = 0; i < 20 && u8[p + i]; i++) t += String.fromCharCode(u8[p + i]);
+    return t.trim();
+  };
+  const bag = c => recs(c, 4, p => ({ g: dv.getUint16(p, true) }));
+  const gen = c => recs(c, 4, p => ({ op: dv.getUint16(p, true), lo: u8[p + 2], hi: u8[p + 3], v: dv.getInt16(p + 2, true) }));
+
+  return {
+    buf, smpl, cache: new Map(),
+    ph: recs("phdr", 38, p => ({ name: str(p), prog: dv.getUint16(p + 20, true), bank: dv.getUint16(p + 22, true), bag: dv.getUint16(p + 24, true) })),
+    pb: bag("pbag"), pg: gen("pgen"),
+    ins: recs("inst", 22, p => ({ bag: dv.getUint16(p + 20, true) })),
+    ib: bag("ibag"), ig: gen("igen"),
+    sh: recs("shdr", 46, p => ({
+      start: dv.getUint32(p + 20, true), end: dv.getUint32(p + 24, true),
+      ls: dv.getUint32(p + 28, true), le: dv.getUint32(p + 32, true),
+      rate: dv.getUint32(p + 36, true), root: u8[p + 40], corr: dv.getInt8(p + 41),
+      link: dv.getUint16(p + 42, true), type: dv.getUint16(p + 44, true)
+    }))
+  };
+}
+
+function zones(b, g, from, to, term){
+  const out = []; let glob = null;
+  for (let i = from; i < to && i + 1 < b.length; i++){
+    const z = {};
+    for (let k = b[i].g; k < b[i + 1].g; k++){
+      const e = g[k];
+      z[e.op] = (e.op === 43 || e.op === 44) ? [e.lo, e.hi] : e.v;
+    }
+    if (z[term] !== undefined) out.push(z);
+    else if (i === from) glob = z;
+  }
+  return out.map(z => Object.assign({}, glob || {}, z));
+}
+
+function sfBuf(i, st, en){
+  const key = i + ":" + st + ":" + en;
+  let b = sf.cache.get(key);
+  if (b) return b;
+  const rate = sf.sh[i].rate, len = en - st;
+  const pcm = new Int16Array(sf.buf, sf.smpl.off + st * 2, len);
+  b = ac.createBuffer(1, len, Math.min(Math.max(rate, 8000), 96000));
+  const d = b.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = pcm[k] / 32768;
+  sf.cache.set(key, b);
+  return b;
+}
+
+function sfNote(n, vel, maxDur){
+  if (!sf || !ac) return;
+  const P = sf.ph[sfCur];
+  if (!P || !sf.ph[sfCur + 1]) return;
+
+  const t = ac.currentTime, vg = ac.createGain();
+  vg.gain.value = Math.pow(vel / 127, 1.2) * 0.85;
+  vg.connect(master);
+
+  const srcs = [];
+  let maxRel = 0;
+
+  for (const p of zones(sf.pb, sf.pg, P.bag, sf.ph[sfCur + 1].bag, 41)){
+    if (!inR(p[43], n) || !inR(p[44], vel)) continue;
+    const I = sf.ins[p[41]];
+    if (!I || !sf.ins[p[41] + 1]) continue;
+
+    for (const z of zones(sf.ib, sf.ig, I.bag, sf.ins[p[41] + 1].bag, 53)){
+      if (!inR(z[43], n) || !inR(z[44], vel)) continue;
+      const s = sf.sh[z[53]];
+      if (!s || (s.type & 0x8000)) continue;
+
+      const lim = Math.floor(sf.smpl.len / 2);
+      const off = k => z[k] || 0;
+      const st = Math.max(0, s.start + off(0) + 32768 * off(4));
+      const en = Math.min(lim, s.end + off(1) + 32768 * off(12));
+      if (en <= st) continue;
+
+      const ls = s.ls + off(2) + 32768 * off(45);
+      const le = s.le + off(3) + 32768 * off(50);
+      const add = k => (z[k] || 0) + (p[k] || 0);
+
+      // Korrekte Root-Key-Behandlung (0 ist gültiges C-1, -1/undefined bedeutet Sample-Root nutzen)
+      const zRoot = (z[58] !== undefined && z[58] >= 0) ? z[58] : -1;
+      const root = zRoot >= 0 ? zRoot : (s.root === 255 ? 60 : s.root);
+      const scaleTuning = z[56] !== undefined ? z[56] : 100;
+      const cents = (n - root) * scaleTuning + add(51) * 100 + add(52) + s.corr;
+
+      // SF2-Hüllkurve: Default-Werte (-12000 timecents = ~1ms) nur verwenden, wenn Generator gesetzt ist!
+      const gAtk  = add(34);
+      const gHold = add(35);
+      const gDec  = add(36);
+      const gSus  = add(37);
+      const gRel  = add(38);
+
+      const atk  = z[34] !== undefined || p[34] !== undefined ? Math.min(tc2s(gAtk), 6) : 0.004;
+      const hold = z[35] !== undefined || p[35] !== undefined ? Math.min(tc2s(gHold), 6) : 0.005;
+      // Wenn im SF2 kein Decay gesetzt ist, nicht sofort auf 0 abfallen lassen, sondern Max-Dauer nutzen!
+      const rawDec = (z[36] !== undefined || p[36] !== undefined) ? tc2s(gDec) : maxDur;
+      const dec  = Math.min(Math.max(rawDec, 0.15), maxDur);
+      const susDb = Math.min(Math.max(gSus, 0), 1000);
+      // Sustain-Pegel (in SF2: 0 = volle Lautstärke, 1000 = -100 dB). Mindest-Floor für gezupfte Presets anheben.
+      const rawSus = Math.pow(10, -susDb / 200);
+      const relVal = (z[38] !== undefined || p[38] !== undefined) ? tc2s(gRel) : 0.5;
+      maxRel = Math.max(maxRel, Math.min(Math.max(relVal, 0.25), maxDur));
+
+      const attenDb = Math.max(0, add(48));
+      const a = Math.pow(10, -attenDb / 200);
+
+      const src = ac.createBufferSource();
+      src.buffer = sfBuf(z[53], st, en);
+      src.playbackRate.value = Math.pow(2, cents / 1200);
+      src.detune.value = bend;
+
+      const sampleMode = z[54] || 0;
+      const hasValidLoop = le > ls + 4 && ls >= st && le <= en;
+      // Sample-Loop aktivieren, wenn Modus 1 oder 3 gesetzt ist (oder wenn Sample sehr kurz < 0.8s und Loop-Punkte vorhanden sind)
+      const isShortSample = (en - st) / src.buffer.sampleRate < 0.8;
+      const looped = (((sampleMode & 1) !== 0) || isShortSample) && hasValidLoop;
+
+      if (looped){
+        src.loop = true;
+        src.loopStart = (ls - st) / src.buffer.sampleRate;
+        src.loopEnd   = (le - st) / src.buffer.sampleRate;
+      }
+
+      // Tiefpassfilter (Generator 8 & 9): nur dämpfen, wenn wirklich gesetzt
+      const hasFilter = (z[8] !== undefined || p[8] !== undefined);
+      const fcCents = (z[8] !== undefined ? z[8] : 13500) + (p[8] || 0);
+      const fcHz = hasFilter ? Math.min(20000, Math.max(80, 8.176 * Math.pow(2, fcCents / 1200))) : 20000;
+      const filt = ac.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.value = fcHz;
+      filt.Q.value = Math.pow(10, Math.max(0, add(9)) / 200);
+
+      const pan = ac.createStereoPanner();
+      let panVal = Math.max(-1, Math.min(1, add(17) / 500));
+      if (s.type === 2) panVal = Math.min(panVal, -0.35);
+      if (s.type === 4) panVal = Math.max(panVal,  0.35);
+      pan.pan.value = panVal;
+
+      const zg = ac.createGain();
+      zg.gain.setValueAtTime(0.0001, t);
+      zg.gain.linearRampToValueAtTime(a, t + atk);
+      zg.gain.setValueAtTime(a, t + atk + hold);
+
+      // Wenn Sustain sehr leise ist (typisches Zupf-/Handpan-Preset), über die gewählte Max-Dauer abklingen lassen!
+      const effectiveDec = (rawSus < 0.05) ? Math.max(dec, maxDur * 0.85) : dec;
+      const targetSus = Math.max(a * rawSus, 0.0002);
+      zg.gain.setTargetAtTime(targetSus, t + atk + hold, Math.max(0.05, effectiveDec / 3.2));
+
+      src.connect(filt);
+      filt.connect(pan);
+      pan.connect(zg);
+      zg.connect(vg);
+      src.start(t);
+      srcs.push(src);
+    }
+  }
+
+  if (!srcs.length){
+    vg.disconnect();
+    if (!sfLogged){ sfLogged = true; logLine("SF2: Kein Sample für Ton " + noteName(n), false); }
+    return;
+  }
+
+  const timerId = setTimeout(() => scheduleMaxStop(n, timerId), maxDur * 1000);
+  voices.set(n, { g: vg, oscs: srcs, held: true, pending: false, rel: maxRel, maxTimer: timerId, isSf2: true });
+}
+
+function sfFollow(prog){
+  if (!sf || !$("sfFollow").checked) return;
+  const i = sf.ph.findIndex((p, k) => k < sf.ph.length - 1 && p.bank === 0 && p.prog === prog);
+  if (i >= 0){ sfCur = i; $("sfPreset").value = i; }
+}
+
+/* ---------- IndexedDB für SF2-Persistenz ---------- */
+function idbOp(mode, fn){
+  return new Promise((res, rej) => {
+    const req = indexedDB.open("MidiJoH_Store", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("files");
+    req.onsuccess = () => {
+      const tx = req.result.transaction("files", mode);
+      const r = fn(tx.objectStore("files"));
+      tx.oncomplete = () => res(r.result);
+      tx.onerror = () => rej(tx.error);
+    };
+    req.onerror = () => rej(req.error);
+  });
+}
+
+async function applySfBuffer(name, buf, saveToDb = true){
+  sf = parseSf2(buf);
+  const sel = $("sfPreset");
+  sel.innerHTML = "";
+  const list = sf.ph.slice(0, -1).map((p, i) => ({ p, i }))
+    .sort((x, y) => x.p.bank - y.p.bank || x.p.prog - y.p.prog);
+  list.forEach(({ p, i }) => {
+    const o = document.createElement("option");
+    o.value = i;
+    o.textContent = String(p.bank).padStart(3, "0") + ":" + String(p.prog).padStart(3, "0") + "  " + p.name;
+    sel.appendChild(o);
+  });
+  sel.disabled = false;
+  sfCur = +sel.value;
+  sfLogged = false;
+  $("sound").querySelector('option[value="sf2"]').disabled = false;
+  $("sound").value = "sf2";
+  sound = "sf2";
+  $("sfClearBtn").hidden = false;
+  $("sfInfo").textContent = name + " · " + list.length + " Presets · " + (buf.byteLength / 1048576).toFixed(1) + " MB";
+  if (saveToDb){
+    try { await idbOp("readwrite", s => s.put({ name, buf }, "lastSf2")); } catch(e){}
+  }
+}
+
+async function loadSf(file){
+  if (!file) return;
+  initAudio();
+  $("sfInfo").textContent = "Lade " + file.name + " …";
+  try {
+    const buf = await file.arrayBuffer();
+    await applySfBuffer(file.name, buf, true);
+  } catch (e){
+    sf = null;
+    $("sfInfo").textContent = "Fehler: " + (e && e.message ? e.message : e);
+  }
+}
+
+$("sfClearBtn").addEventListener("click", async () => {
+  sf = null;
+  $("sfPreset").innerHTML = "";
+  $("sfPreset").disabled = true;
+  $("sound").querySelector('option[value="sf2"]').disabled = true;
+  if (sound === "sf2"){ sound = "harp"; $("sound").value = "harp"; }
+  $("sfClearBtn").hidden = true;
+  $("sfInfo").textContent = "Gespeicherter SoundFont entfernt";
+  try { await idbOp("readwrite", s => s.delete("lastSf2")); } catch(e){}
+});
+
+$("sfFile").addEventListener("change", e => loadSf(e.target.files[0]));
+$("sfPreset").addEventListener("change", e => { sfCur = +e.target.value; sfLogged = false; });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f && /\.sf2$/i.test(f.name)) loadSf(f);
+});
+
+/* ---------- Visuelles Tonfeld (Canvas) ---------- */
+const cv = $("cv"), cx = cv.getContext("2d");
+let energy = new Float32Array(HIGH - LOW + 1);
+let held = new Set(), W = 0, H = 0, raf = 0, lastT = 0, notes = 0;
+
+function visibleNotes(){
+  const arr = [];
+  for (let n = LOW; n <= HIGH; n++) if (inScale(n)) arr.push(n);
+  return arr;
+}
+
+function resize(){
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = W * d; cv.height = H * d;
+  cx.setTransform(d, 0, 0, d, 0, 0);
+  draw(0);
+}
+
+function draw(dt){
+  cx.clearRect(0, 0, W, H);
+  const vis = visibleNotes();
+  const cnt = vis.length, step = W / (cnt + 1);
+  const st = getComputedStyle(document.documentElement);
+  const colStr = st.getPropertyValue("--string").trim();
+  const colC   = st.getPropertyValue("--string-c").trim();
+  const colMut = st.getPropertyValue("--muted").trim();
+  const colSig = st.getPropertyValue("--signal").trim();
+
+  let alive = false;
+  for (let i = 0; i < cnt; i++){
+    const n = vis[i];
+    const x = step * (i + 1);
+    const isRoot = (n % 12 === 0) || ($("scaleSel").value === "dkurd" && n % 12 === 2);
+    const heldNow = held.has(n);
+    const eIdx = n - LOW;
+    let e = (eIdx >= 0 && eIdx < energy.length) ? energy[eIdx] : 0;
+
+    if (e > 0){
+      e = heldNow ? Math.max(e * Math.exp(-dt * 1.1), 0.48) : e * Math.exp(-dt * 2.2);
+      if (e < 0.01) e = 0;
+      if (eIdx >= 0 && eIdx < energy.length) energy[eIdx] = e;
+      if (e > 0) alive = true;
+    }
+
+    cx.lineWidth = isRoot ? 1.8 : 1;
+    cx.strokeStyle = isRoot ? colC : colStr;
+    cx.beginPath(); cx.moveTo(x, 46); cx.lineTo(x, H - 14); cx.stroke();
+
+    if (e > 0){
+      cx.save();
+      cx.shadowColor = colSig;
+      cx.shadowBlur = 22 * e;
+      cx.strokeStyle = colSig;
+      cx.globalAlpha = 0.35 + 0.65 * e;
+      cx.lineWidth = 2.2 + 3.5 * e;
+      cx.beginPath(); cx.moveTo(x, 46); cx.lineTo(x, H - 14); cx.stroke();
+      cx.restore();
+    }
+
+    if (isRoot || cnt <= 24){
+      cx.fillStyle = colMut;
+      cx.font = "11px system-ui, sans-serif";
+      cx.textAlign = "center";
+      cx.fillText(noteName(n), x, H - 3);
+    }
+  }
+  return alive;
+}
+
+function loop(t){
+  const dt = Math.min(0.1, (t - lastT) / 1000 || 0);
+  lastT = t;
+  if (draw(dt)) raf = requestAnimationFrame(loop);
+  else raf = 0;
+}
+function kick(){
+  if (!raf){ lastT = performance.now(); raf = requestAnimationFrame(loop); }
+}
+
+function renderBadges(){
+  const box = $("activeBadges");
+  box.innerHTML = "";
+  [...held].sort((a, b) => a - b).slice(0, 10).forEach(n => {
+    const span = document.createElement("span");
+    span.className = "badge";
+    span.textContent = noteName(n);
+    box.appendChild(span);
+  });
+}
+
+function logLine(text, on){
+  const ul = $("log");
+  if (ul.children.length === 1 && !ul.firstChild.querySelector(".t")) ul.innerHTML = "";
+  const li = document.createElement("li");
+  const now = new Date();
+  const s1 = document.createElement("span");
+  if (on) s1.className = "on";
+  s1.textContent = text;
+  const s2 = document.createElement("span");
+  s2.className = "t";
+  s2.textContent = now.toLocaleTimeString("de-DE");
+  li.append(s1, s2);
+  ul.prepend(li);
+  while (ul.children.length > 50) ul.lastChild.remove();
+}
+
+/* ---------- MIDI-Ereignisverarbeitung ---------- */
+function noteOn(rawNote, v, ch = 0){
+  const tr = +$("transpose").value || 0;
+  const n = Math.min(127, Math.max(0, rawNote + tr));
+  held.add(n);
+  if (n >= LOW && n <= HIGH) energy[n - LOW] = Math.max(0.5, v / 127);
+  kick();
+  renderBadges();
+  startNote(n, v);
+
+  notes++;
+  $("sNotes").textContent = notes;
+  $("sVel").textContent = v + " · K" + (ch + 1);
+  $("nowNote").textContent = noteName(n);
+  $("nowInfo").textContent = "MIDI " + n + " · " + noteFreq(n).toFixed(1) + " Hz · Stärke " + v;
+  logLine(noteName(n) + " (" + n + ") · Vel " + v + (ch ? " · K" + (ch + 1) : ""), true);
+}
+
+function noteOff(rawNote){
+  const tr = +$("transpose").value || 0;
+  const n = Math.min(127, Math.max(0, rawNote + tr));
+  held.delete(n);
+  renderBadges();
+  stopNote(n, false, false);
+  kick();
+}
+
+function handleMidi(type, ch, a, b){
+  if (type === 0x90 && b > 0) noteOn(a, b, ch);
+  else if (type === 0x90 || type === 0x80) noteOff(a);
+  else if (type === 0xB0){
+    if (a === 7){ ccVol = b / 127; setVolume(); }
+    else if (a === 64) setSustain(b >= 64);
+    else if (a === 101) rpnMsb = b;
+    else if (a === 100) rpnLsb = b;
+    else if (a === 6 && rpnMsb === 0 && rpnLsb === 0) bendRange = b * 100;
+    else if (a === 120 || a === 123){ held.clear(); renderBadges(); stopAll(a === 120); kick(); }
+  }
+  else if (type === 0xC0){
+    sfFollow(a);
+    $("sProg").textContent = "Prog " + a;
+    logLine("Program Change: " + a, false);
+  }
+  else if (type === 0xE0){
+    setBend((((b << 7) | a) - 8192) / 8192 * bendRange);
+  }
+}
+
+/* ---------- BLE-MIDI-Parser (inkl. SysEx & Running Status) ---------- */
+function parseBleMidi(v){
+  if (v.length < 2) return;
+  let i = 1, st = 0, inSysex = false;
+  while (i < v.length){
+    const b = v[i];
+    if (inSysex){
+      if (b === 0xF7){ inSysex = false; i++; }
+      else if (b & 0x80){ i++; }
+      else { i++; }
+      continue;
+    }
+    if (b & 0x80){
+      i++;
+      if (i >= v.length) break;
+      if (v[i] & 0x80){
+        st = v[i++];
+        if (st === 0xF0){ inSysex = true; continue; }
+        if (st >= 0xF8){ continue; }
+      }
+    }
+    if (!st) break;
+    const cmd = st & 0xF0;
+    const need = (cmd === 0xC0 || cmd === 0xD0) ? 1 : 2;
+    const d = [];
+    while (d.length < need && i < v.length && !(v[i] & 0x80)) d.push(v[i++]);
+    if (d.length === need) harpIn(cmd, st & 15, d[0], d[1] || 0);
+    else break;
+  }
+}
+
+/* ---------- Web Bluetooth ---------- */
+let device = null, charac = null, stage = "", linking = false, manualDisconnect = false, autoReconnecting = false;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+function setStatus(kind, text){
+  $("status").className = "status " + kind;
+  $("statusText").textContent = text;
+}
+function showMsg(text){
+  const m = $("msg");
+  m.hidden = !text;
+  m.textContent = text || "";
+}
+function buttons(connected){
+  $("connectBtn").hidden = connected;
+  $("disconnectBtn").hidden = !connected;
+  $("reconnectBtn").hidden = connected || !device;
+}
+function onBleData(e){
+  const dv = e.target.value;
+  parseBleMidi(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+}
+
+async function onLost(){
+  if (linking || autoReconnecting) return;
+  held.clear(); renderBadges(); stopAll(); kick();
+  buttons(false);
+  if (manualDisconnect){
+    manualDisconnect = false;
+    setStatus("", "BLE: getrennt");
+    logLine("BLE-Verbindung getrennt", false);
+    return;
+  }
+  autoReconnecting = true;
+  setStatus("busy", "Verbindung unterbrochen – verbinde neu …");
+  try {
+    await pause(650);
+    await link(5);
+  } catch (err){
+    setStatus("err", "Verbindung getrennt");
+    buttons(false);
+    showMsg("BLE-Verbindung zur Harfe unterbrochen. Prüfe, ob der ESP32/BLE-Controller an ist, und klicke auf „Erneut verbinden“.");
+  } finally {
+    autoReconnecting = false;
+  }
+}
+
+async function link(maxAttempts = 6){
+  if (!device || !device.gatt) throw new Error("Kein BLE-Gerät vorhanden");
+  setStatus("busy", "Verbinde …"); showMsg("");
+  linking = true;
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++){
+    try {
+      stage = "GATT-Trennen/Vorbereiten (" + attempt + "/" + maxAttempts + ")";
+      if (device.gatt.connected){
+        try { device.gatt.disconnect(); } catch (e){}
+        await pause(450 + attempt * 120);
+      } else if (attempt > 1){
+        await pause(550 + attempt * 150);
+      }
+
+      stage = "Verbindungsaufbau (" + attempt + "/" + maxAttempts + ")";
+      setStatus("busy", stage);
+      const server = await device.gatt.connect();
+      await pause(450 + Math.min(attempt * 100, 600));
+      if (!server.connected) throw new Error("GATT nach Connect direkt getrennt");
+
+      stage = "MIDI-Dienst suchen (" + attempt + "/" + maxAttempts + ")";
+      setStatus("busy", stage);
+      const svc = await server.getPrimaryService(SERVICE);
+      await pause(150);
+
+      stage = "MIDI-Merkmal öffnen (" + attempt + "/" + maxAttempts + ")";
+      setStatus("busy", stage);
+      charac = await svc.getCharacteristic(CHAR);
+      await pause(150);
+
+      stage = "Benachrichtigungen starten (" + attempt + "/" + maxAttempts + ")";
+      setStatus("busy", stage);
+      await charac.startNotifications();
+      charac.removeEventListener("characteristicvaluechanged", onBleData);
+      charac.addEventListener("characteristicvaluechanged", onBleData);
+
+      linking = false;
+      setStatus("on", "BLE: " + (device.name || "Midi-Jo-H"));
+      buttons(true);
+      logLine("BLE verbunden (Versuch " + attempt + "): " + (device.name || "Midi-Jo-H"), false);
+      return;
+    } catch (err){
+      lastErr = err;
+      logLine("BLE Versuch " + attempt + "/" + maxAttempts + " fehlgeschlagen: " + (err?.message || err), false);
+      try { if (device.gatt.connected) device.gatt.disconnect(); } catch (e){}
+    }
+  }
+  linking = false;
+  throw lastErr;
+}
+
+async function connectBle(){
+  initAudio();
+  if (!navigator.bluetooth){
+    showMsg("Web Bluetooth wird in diesem Browser nicht unterstützt. Nutze Chrome oder Edge (PC/Android) oder „USB-MIDI“.");
+    setStatus("err", "Kein BLE");
+    return;
+  }
+  manualDisconnect = false;
+  try {
+    const picked = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE] }, { namePrefix: "Midi-Jo" }, { namePrefix: "ESP32" }],
+      optionalServices: [SERVICE]
+    });
+    if (device && device !== picked){
+      try { device.removeEventListener("gattserverdisconnected", onLost); } catch(e){}
+      if (device.gatt?.connected) try { device.gatt.disconnect(); } catch(e){}
+    }
+    device = picked;
+    device.removeEventListener("gattserverdisconnected", onLost);
+    device.addEventListener("gattserverdisconnected", onLost);
+    await link(6);
+  } catch (err){
+    buttons(false);
+    if (err && err.name === "NotFoundError"){
+      setStatus("", "Nicht verbunden");
+      showMsg("Keine Harfe ausgewählt. Falls sie nicht in der Liste auftaucht: BLE an der Harfe neu starten und im System-Bluetooth (Windows/Android) nicht blockiert lassen.");
+    } else {
+      setStatus("err", "Fehlgeschlagen");
+      showMsg("Fehler bei " + stage + ": " + (err?.message || err) + ". Tipps: 1) Andere BLE-Apps/Tabs trennen, 2) Harfe kurz aus/an, 3) ggf. „Erneut verbinden“ klicken.");
+    }
+  }
+}
+
+async function reconnectBle(){
+  manualDisconnect = false;
+  try {
+    initAudio();
+    if (!device && navigator.bluetooth?.getDevices){
+      const known = await navigator.bluetooth.getDevices();
+      if (known && known.length){
+        device = known[0];
+        device.removeEventListener("gattserverdisconnected", onLost);
+        device.addEventListener("gattserverdisconnected", onLost);
+      }
+    }
+    await link(6);
+  } catch (err){
+    setStatus("err", "Fehlgeschlagen");
+    showMsg("Erneutes Verbinden fehlgeschlagen (" + stage + "). Bitte ggf. auf „BLE-Harfe verbinden“ klicken oder die Harfe neu starten.");
+  }
+}
+
+function disconnectBle(){
+  manualDisconnect = true;
+  held.clear(); renderBadges(); stopAll(true); kick();
+  if (device && device.gatt && device.gatt.connected){
+    try { device.gatt.disconnect(); } catch (e){}
+  } else {
+    buttons(false);
+    setStatus("", "Getrennt");
+  }
+}
+
+/* ---------- USB / Standard Web-MIDI Fallback ---------- */
+let midiAccess = null;
+async function initWebMidi(){
+  initAudio();
+  if (!navigator.requestMIDIAccess){
+    showMsg("Standard Web-MIDI wird von diesem Browser nicht unterstützt.");
+    return;
+  }
+  try {
+    midiAccess = await navigator.requestMIDIAccess();
+    const updatePorts = () => {
+      const sel = $("midiInSel");
+      const prev = sel.value;
+      sel.innerHTML = '<option value="all">Alle verfügbaren MIDI-Ports</option>';
+      let count = 0;
+      midiAccess.inputs.forEach(inp => {
+        count++;
+        const o = document.createElement("option");
+        o.value = inp.id;
+        o.textContent = inp.name + (inp.manufacturer ? " (" + inp.manufacturer + ")" : "");
+        sel.appendChild(o);
+        inp.onmidimessage = ev => {
+          if ((sel.value === "all" || sel.value === inp.id) && !(midiOutPort && midiOutPort.name === inp.name)){
+            const d = ev.data;
+            if (d.length >= 2) handleMidi(d[0] & 0xF0, d[0] & 15, d[1], d[2] || 0);
+          }
+        };
+      });
+      sel.disabled = count === 0;
+      if (!count) sel.innerHTML = '<option value="">Kein USB-/Virtueller MIDI-Port gefunden</option>';
+      else if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      logLine("Web-MIDI aktiv (" + count + " Port(s))", false);
+    };
+    const both = () => { updatePorts(); fillOutputs(); };
+    midiAccess.onstatechange = both;
+    both();
+  } catch (e){
+    showMsg("Web-MIDI Zugriff verweigert: " + (e?.message || e));
+  }
+}
+
+/* ---------- Multi-Touch Canvas & PC-Tastatur ---------- */
+function fieldNote(clientX){
+  const vis = visibleNotes();
+  if (!vis.length) return LOW;
+  const r = cv.getBoundingClientRect();
+  const step = r.width / (vis.length + 1);
+  const idx = Math.min(vis.length - 1, Math.max(0, Math.round((clientX - r.left) / step) - 1));
+  return vis[idx];
+}
+
+const pointers = new Map();
+cv.addEventListener("pointerdown", ev => {
+  initAudio();
+  const n = fieldNote(ev.clientX);
+  pointers.set(ev.pointerId, n);
+  noteOn(n, 100);
+  cv.setPointerCapture(ev.pointerId);
+});
+cv.addEventListener("pointermove", ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  const oldN = pointers.get(ev.pointerId);
+  const newN = fieldNote(ev.clientX);
+  if (newN !== oldN){
+    noteOff(oldN);
+    pointers.set(ev.pointerId, newN);
+    noteOn(newN, 100);
+  }
+});
+const endPtr = ev => {
+  if (!pointers.has(ev.pointerId)) return;
+  noteOff(pointers.get(ev.pointerId));
+  pointers.delete(ev.pointerId);
+};
+cv.addEventListener("pointerup", endPtr);
+cv.addEventListener("pointercancel", endPtr);
+
+const KEY_MAP = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, z:68, h:69, u:70, j:71, k:72, o:73, l:74 };
+const keyDownSet = new Set();
+window.addEventListener("keydown", ev => {
+  if (ev.key === "Escape"){ panic(); return; }
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  const k = ev.key.toLowerCase();
+  if (KEY_MAP[k] && !keyDownSet.has(k)){
+    initAudio();
+    keyDownSet.add(k);
+    noteOn(KEY_MAP[k], 100);
+  }
+});
+window.addEventListener("keyup", ev => {
+  const k = ev.key.toLowerCase();
+  if (KEY_MAP[k] && keyDownSet.has(k)){
+    keyDownSet.delete(k);
+    noteOff(KEY_MAP[k]);
+  }
+});
+
+/* ---------- UI-Controls & Setup Export/Import ---------- */
+$("connectBtn").addEventListener("click", connectBle);
+$("reconnectBtn").addEventListener("click", reconnectBle);
+$("disconnectBtn").addEventListener("click", disconnectBle);
+$("usbMidiBtn").addEventListener("click", initWebMidi);
+$("panicBtn").addEventListener("click", panic);
+$("maxDur").addEventListener("input", updateMaxDurLabel);
+$("vol").addEventListener("input", setVolume);
+$("reverbAmt").addEventListener("input", setReverb);
+$("sound").addEventListener("change", e => { sound = e.target.value; });
+$("sustainBtn").addEventListener("click", () => { initAudio(); setSustain(!sustain); });
+$("clearLogBtn").addEventListener("click", () => { $("log").innerHTML = "<li><span>Verlauf geleert</span></li>"; });
+
+$("themeSel").addEventListener("change", e => {
+  document.documentElement.setAttribute("data-theme", e.target.value);
+  draw(0);
+});
+
+$("rangeSel").addEventListener("change", e => {
+  const [l, h] = e.target.value.split(",").map(Number);
+  LOW = l; HIGH = h;
+  energy = new Float32Array(HIGH - LOW + 1);
+  draw(0);
+});
+$("scaleSel").addEventListener("change", () => draw(0));
+
+$("fsBtn").addEventListener("click", () => {
+  if (!document.fullscreenElement) $("stage").requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+$("testBtn").addEventListener("click", () => {
+  initAudio();
+  const seq = $("scaleSel").value === "dkurd" ? [62, 69, 70, 72, 74, 77, 81] : [60, 64, 67, 72, 76];
+  seq.forEach((n, i) => setTimeout(() => {
+    noteOn(n, 95);
+    setTimeout(() => noteOff(n), 220);
+  }, i * 160));
+});
+
+$("exportCfgBtn").addEventListener("click", () => {
+  const cfg = {
+    theme: $("themeSel").value,
+    range: $("rangeSel").value,
+    scale: $("scaleSel").value,
+    sound: $("sound").value === "sf2" ? "harp" : $("sound").value,
+    maxDur: $("maxDur").value,
+    ignoreNoteOff: $("ignoreNoteOff").checked,
+    chordMode: $("chordMode").value,
+    chordStyle: $("chordStyle").value,
+    strumMs: $("strumMs").value,
+    strumDown: $("strumDown").checked,
+    vol: $("vol").value,
+    reverbAmt: $("reverbAmt").value,
+    transpose: $("transpose").value,
+    velCurve: $("velCurve").value,
+    sfFollow: $("sfFollow").checked
+  };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" }));
+  a.download = "midi-jo-h-setup.json";
+  a.click();
+});
+
+$("importCfgBtn").addEventListener("click", () => $("cfgFile").click());
+$("cfgFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const cfg = JSON.parse(await f.text());
+    if (cfg.theme){ $("themeSel").value = cfg.theme; document.documentElement.setAttribute("data-theme", cfg.theme); }
+    if (cfg.range){ $("rangeSel").value = cfg.range; $("rangeSel").dispatchEvent(new Event("change")); }
+    if (cfg.scale) $("scaleSel").value = cfg.scale;
+    if (cfg.sound && cfg.sound !== "sf2"){ $("sound").value = cfg.sound; sound = cfg.sound; }
+    if (cfg.maxDur !== undefined){ $("maxDur").value = cfg.maxDur; updateMaxDurLabel(); }
+    if (cfg.ignoreNoteOff !== undefined) $("ignoreNoteOff").checked = cfg.ignoreNoteOff;
+    if (cfg.chordMode) $("chordMode").value = cfg.chordMode;
+    if (cfg.chordStyle) $("chordStyle").value = cfg.chordStyle;
+    if (cfg.strumMs !== undefined){ $("strumMs").value = cfg.strumMs; updateStrumLabel(); }
+    if (cfg.strumDown !== undefined) $("strumDown").checked = cfg.strumDown;
+    if (cfg.vol !== undefined){ $("vol").value = cfg.vol; setVolume(); }
+    if (cfg.reverbAmt !== undefined){ $("reverbAmt").value = cfg.reverbAmt; setReverb(); }
+    if (cfg.transpose !== undefined) $("transpose").value = cfg.transpose;
+    if (cfg.velCurve) $("velCurve").value = cfg.velCurve;
+    if (cfg.sfFollow !== undefined) $("sfFollow").checked = cfg.sfFollow;
+    draw(0);
+    logLine("Setup geladen: " + f.name, false);
+  } catch (err){
+    showMsg("Setup-Datei ungültig.");
+  }
+});
+
+/* ---------- Gitarren-/Harfen-Akkorde, Zupfen, Erkennung & Bordun ---------- */
+const CHORD_FORMULAS = {
+  M:    { triad:[0,4,7], sus2:[0,2,7], sus4:[0,5,7], add9:[0,4,7,14], six:[0,4,7,9], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,10,14] },
+  m:    { triad:[0,3,7], sus2:[0,2,7], sus4:[0,5,7], add9:[0,3,7,14], six:[0,3,7,9], maj7:[0,3,7,10], dom7:[0,3,7,10], nine:[0,3,7,10,14] },
+  7:    { triad:[0,4,7,10], sus2:[0,2,7,10], sus4:[0,5,7,10], add9:[0,4,7,10,14], six:[0,4,7,9,10], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,10,14] },
+  maj7: { triad:[0,4,7,11], sus2:[0,2,7,11], sus4:[0,5,7,11], add9:[0,4,7,11,14], six:[0,4,7,9,11], maj7:[0,4,7,11], dom7:[0,4,7,10], nine:[0,4,7,11,14] },
+  m7:   { triad:[0,3,7,10], sus2:[0,2,7,10], sus4:[0,5,7,10], add9:[0,3,7,10,14], six:[0,3,7,9,10], maj7:[0,3,7,10], dom7:[0,3,7,10], nine:[0,3,7,10,14] },
+  dim:  { triad:[0,3,6], sus2:[0,2,6], sus4:[0,5,6], add9:[0,3,6,14], six:[0,3,6,9], maj7:[0,3,6,10], dom7:[0,3,6,10], nine:[0,3,6,10,14] }
+};
+const SCALE_QUAL = {
+  0:"M", 1:"M", 2:"m", 3:"M", 4:"m", 5:"M",
+  6:"m", 7:"M", 8:"M", 9:"m", 10:"M", 11:"m"
+};
+const activeChordNotes = new Map(); // triggerNote -> [actualNotes...]
+const strumTimers = new Set();
+
+function getStrumMs(){
+  return parseInt($("strumMs").value, 10) || 0;
+}
+function updateStrumLabel(){
+  const ms = getStrumMs();
+  $("strumVal").textContent = ms === 0 ? "0 ms (gleichzeitig)" : ms + " ms";
+}
+
+function buildChordIntervals(rootMidi, explicitQual){
+  const mode = $("chordMode").value;
+  if (mode === "power") return [0, 7, 12];
+  const pc = ((rootMidi % 12) + 12) % 12;
+  const qual = explicitQual || SCALE_QUAL[pc] || "M";
+  const form = $("chordStyle").value;
+  const table = CHORD_FORMULAS[qual] || CHORD_FORMULAS.M;
+  return table[form] || table.triad;
+}
+
+function detectChordName(midiList){
+  const uniq = [...new Set(midiList)].sort((a,b) => a - b);
+  if (uniq.length < 2) return "";
+  const pitchClasses = new Set(uniq.map(n => ((n % 12) + 12) % 12));
+  const basePc = ((uniq[0] % 12) + 12) % 12;
+  const rootLabel = NAMES[basePc];
+  const has3Maj = pitchClasses.has((basePc + 4) % 12);
+  const has3Min = pitchClasses.has((basePc + 3) % 12);
+  const has5    = pitchClasses.has((basePc + 7) % 12);
+  const has7Maj = pitchClasses.has((basePc + 11) % 12);
+  const has7Min = pitchClasses.has((basePc + 10) % 12);
+  const has2    = pitchClasses.has((basePc + 2) % 12);
+
+  const has4 = pitchClasses.has((basePc + 5) % 12);
+  const has6 = pitchClasses.has((basePc + 9) % 12);
+  const hasDim5 = pitchClasses.has((basePc + 6) % 12);
+
+  if (has3Maj && has5 && has7Maj && has2) return rootLabel + "maj9";
+  if (has3Maj && has5 && has7Min && has2) return rootLabel + "9";
+  if (has3Min && has5 && has7Min && has2) return rootLabel + "m9";
+  if (has3Maj && has5 && has7Maj) return rootLabel + "maj7";
+  if (has3Maj && has5 && has7Min) return rootLabel + "7";
+  if (has3Min && has5 && has7Min) return rootLabel + "m7";
+  if (has3Maj && has5 && has6)    return rootLabel + "6";
+  if (has3Min && has5 && has6)    return rootLabel + "m6";
+  if (has3Maj && has5 && has2)    return rootLabel + "add9";
+  if (has3Min && has5 && has2)    return rootLabel + "m(add9)";
+  if (has2 && has5 && !has3Maj && !has3Min) return rootLabel + "sus2";
+  if (has4 && has5 && !has3Maj && !has3Min) return rootLabel + "sus4";
+  if (has3Min && hasDim5)         return rootLabel + "dim";
+  if (has3Maj && has5) return rootLabel + "-Dur";
+  if (has3Min && has5) return rootLabel + "-Moll";
+  if (has5 && pitchClasses.size === 2) return rootLabel + "5 (Quinte)";
+  return rootLabel + " (" + [...pitchClasses].map(p => NAMES[p]).join("·") + ")";
+}
+
+function playSingleVoice(n, v, ch = 0, countAsStat = true){
+  held.add(n);
+  if (n >= LOW && n <= HIGH) energy[n - LOW] = Math.max(0.55, v / 127);
+  kick();
+  renderBadges();
+  startNote(n, v);
+
+  if (countAsStat){
+    notes++;
+    $("sNotes").textContent = notes;
+  }
+  $("sVel").textContent = v + " · K" + (ch + 1);
+  const det = detectChordName([...held]);
+  $("nowNote").textContent = det || noteName(n);
+  $("nowInfo").textContent = det
+    ? "Akkord erkannt · " + [...held].sort((a,b)=>a-b).map(noteName).join(" – ")
+    : "MIDI " + n + " · " + noteFreq(n).toFixed(1) + " Hz · Stärke " + v;
+}
+
+function triggerChord(triggerMidi, vel, ch = 0, explicitQual = null, labelOverride = null){
+  initAudio();
+  const tr = +$("transpose").value || 0;
+  const root = Math.min(115, Math.max(12, triggerMidi + tr));
+  const intervals = buildChordIntervals(root, explicitQual);
+  let notesList = intervals.map(iv => Math.min(127, Math.max(0, root + iv)));
+  if ($("strumDown").checked) notesList = [...notesList].reverse();
+
+  // Vorherige Noten dieses Triggers sauber lösen
+  releaseChordTrigger(triggerMidi);
+  activeChordNotes.set(triggerMidi, notesList);
+
+  const strum = getStrumMs();
+  const qualChar = explicitQual || SCALE_QUAL[((root % 12) + 12) % 12];
+  const suffix = qualChar === "m" ? "m" : (qualChar === "M" ? "" : qualChar);
+  const chordTitle = labelOverride || (noteName(root) + suffix);
+
+  notesList.forEach((actualNote, idx) => {
+    const delay = idx * strum;
+    if (delay === 0){
+      playSingleVoice(actualNote, vel, ch, idx === 0);
+    } else {
+      const tid = setTimeout(() => {
+        strumTimers.delete(tid);
+        playSingleVoice(actualNote, Math.max(45, vel - idx * 5), ch, false);
+      }, delay);
+      strumTimers.add(tid);
+    }
+  });
+
+  notes += (strum === 0 ? 0 : 1);
+  $("sNotes").textContent = notes;
+  $("nowNote").textContent = chordTitle;
+  $("nowInfo").textContent = "Akkord: " + notesList.map(noteName).join(" – ") + (strum ? " · Strum " + strum + " ms" : "");
+  logLine("Akkord " + chordTitle + " [" + notesList.map(noteName).join(" ") + "] · Vel " + vel, true);
+}
+
+function releaseChordTrigger(triggerMidi){
+  const list = activeChordNotes.get(triggerMidi);
+  if (!list) return;
+  activeChordNotes.delete(triggerMidi);
+  list.forEach(n => {
+    held.delete(n);
+    stopNote(n, false, false);
+  });
+  renderBadges();
+  kick();
+}
+
+function releaseAllChords(){
+  strumTimers.forEach(tid => clearTimeout(tid));
+  strumTimers.clear();
+  [...activeChordNotes.keys()].forEach(k => releaseChordTrigger(k));
+  document.querySelectorAll(".chord-btn.active").forEach(b => b.classList.remove("active"));
+}
+
+// Einbinden in noteOn / noteOff, wenn Akkordmodus aktiv ist
+const _origNoteOn = noteOn;
+noteOn = function(rawNote, v, ch = 0){
+  const mode = $("chordMode").value;
+  if (mode !== "single"){
+    triggerChord(rawNote, v, ch);
+    return;
+  }
+  _origNoteOn(rawNote, v, ch);
+};
+
+const _origNoteOff = noteOff;
+noteOff = function(rawNote){
+  const mode = $("chordMode").value;
+  if (mode !== "single"){
+    releaseChordTrigger(rawNote);
+    return;
+  }
+  _origNoteOff(rawNote);
+};
+
+// Schnell-Akkord-Tasten (Maus & Touch)
+document.querySelectorAll(".chord-btn").forEach(btn => {
+  const root = parseInt(btn.dataset.root, 10);
+  const qual = btn.dataset.qual;
+  const label = btn.textContent.trim();
+  const press = ev => {
+    ev.preventDefault();
+    btn.classList.add("active");
+    triggerChord(root, 96, 0, qual, label);
+  };
+  const release = () => {
+    btn.classList.remove("active");
+    releaseChordTrigger(root);
+  };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+});
+
+$("releaseChordsBtn").addEventListener("click", releaseAllChords);
+$("strumMs").addEventListener("input", updateStrumLabel);
+updateStrumLabel();
+
+// Bordun / Drone-Ton (D2 = MIDI 38)
+let droneNodes = null;
+function toggleDrone(){
+  initAudio();
+  if (droneNodes){
+    const t = ac.currentTime;
+    droneNodes.g.gain.cancelScheduledValues(t);
+    droneNodes.g.gain.setValueAtTime(Math.max(droneNodes.g.gain.value, 0.0001), t);
+    droneNodes.g.gain.setTargetAtTime(0.00001, t, 0.18);
+    droneNodes.oscs.forEach(o => { try { o.stop(t + 1.2); } catch(e){} });
+    droneNodes = null;
+    $("droneBtn").textContent = "Bordun (D2): Aus";
+    logLine("Bordun D2 gestoppt", false);
+    return;
+  }
+  const t = ac.currentTime;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.setTargetAtTime(0.14, t, 0.35);
+  const lp = ac.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 420;
+  g.connect(lp);
+  lp.connect(master);
+
+  const freqs = [noteFreq(38), noteFreq(50), noteFreq(57)]; // D2, D3, A3
+  const oscs = freqs.map((f, idx) => {
+    const o = ac.createOscillator();
+    const og = ac.createGain();
+    o.type = idx === 0 ? "sawtooth" : "sine";
+    o.frequency.value = f;
+    og.gain.value = idx === 0 ? 0.5 : 0.35;
+    o.connect(og);
+    og.connect(g);
+    o.start(t);
+    return o;
+  });
+  droneNodes = { g, oscs };
+  $("droneBtn").textContent = "Bordun (D2): An";
+  logLine("Bordun D2/D3/A3 gestartet", true);
+}
+$("droneBtn").addEventListener("click", toggleDrone);
+
+/* ---------- Stereo-Delay Controls ---------- */
+$("delayMix").addEventListener("input", setDelay);
+$("delayTime").addEventListener("input", setDelay);
+$("delayFb").addEventListener("input", setDelay);
+
+/* ---------- Live-Looper (MIDI-Schleife mit Overdub & Export/Import) ---------- */
+let loopRec = false, loopPlaying = false, loopStartMs = 0, loopLenMs = 0;
+let loopEvents = []; // { t: msOffset, kind: 'on'|'off'|'chord', note, vel, ch, qual }
+let loopPlayTimer = null;
+
+function updateLoopUi(){
+  const badge = $("loopState");
+  if (loopRec){
+    badge.className = "loop-badge rec";
+    badge.textContent = "Aufnahme";
+    $("loopRecBtn").textContent = "Aufnahme beenden";
+  } else if (loopPlaying){
+    badge.className = "loop-badge play";
+    badge.textContent = "Läuft";
+    $("loopRecBtn").textContent = $("loopOverdub").checked ? "Overdub" : "Neu aufnehmen";
+  } else {
+    badge.className = "loop-badge";
+    badge.textContent = "Bereit";
+    $("loopRecBtn").textContent = "Aufnahme";
+  }
+
+  const hasLoop = loopEvents.length > 0 && loopLenMs > 0;
+  $("loopPlayBtn").disabled = !hasLoop;
+  $("loopPlayBtn").textContent = loopPlaying ? "Loop stoppen" : "Wiedergabe";
+  $("loopClearBtn").disabled = !hasLoop && !loopRec;
+  $("loopExportBtn").disabled = !hasLoop;
+
+  const sec = (loopLenMs / 1000).toFixed(1).replace(".", ",");
+  $("loopInfo").textContent = hasLoop
+    ? loopEvents.length + " Ereignisse · Länge " + sec + " s"
+    : "Keine Schleife aufgenommen (0 Ereignisse)";
+}
+
+function recordLoopEvent(ev){
+  if (!loopRec) return;
+  const now = performance.now();
+  if (!loopStartMs) loopStartMs = now;
+  const rel = loopLenMs > 0 ? ((now - loopStartMs) % loopLenMs) : (now - loopStartMs);
+  loopEvents.push({ ...ev, t: Math.max(0, Math.round(rel)) });
+  loopEvents.sort((a, b) => a.t - b.t);
+  updateLoopUi();
+}
+
+function dispatchLoopEvent(ev){
+  if (ev.kind === "on"){
+    _origNoteOn(ev.note, ev.vel || 90, ev.ch || 0);
+  } else if (ev.kind === "off"){
+    _origNoteOff(ev.note);
+  } else if (ev.kind === "chord"){
+    triggerChord(ev.note, ev.vel || 90, ev.ch || 0, ev.qual || null);
+  }
+}
+
+function stopLoopPlayback(){
+  loopPlaying = false;
+  if (loopPlayTimer){
+    clearTimeout(loopPlayTimer);
+    loopPlayTimer = null;
+  }
+  updateLoopUi();
+}
+
+function startLoopPlayback(){
+  if (!loopEvents.length || loopLenMs <= 0) return;
+  initAudio();
+  stopLoopPlayback();
+  loopPlaying = true;
+  updateLoopUi();
+
+  const runCycle = () => {
+    if (!loopPlaying) return;
+    loopEvents.forEach(ev => {
+      setTimeout(() => {
+        if (loopPlaying) dispatchLoopEvent(ev);
+      }, ev.t);
+    });
+    loopPlayTimer = setTimeout(runCycle, loopLenMs);
+  };
+  runCycle();
+}
+
+$("loopRecBtn").addEventListener("click", () => {
+  initAudio();
+  if (!loopRec){
+    if (!loopLenMs || !$("loopOverdub").checked){
+      loopEvents = [];
+      loopLenMs = 0;
+    }
+    loopRec = true;
+    loopStartMs = performance.now();
+    if (loopLenMs > 0 && !loopPlaying) startLoopPlayback();
+    logLine("Looper-Aufnahme gestartet", true);
+  } else {
+    loopRec = false;
+    const elapsed = Math.max(400, Math.round(performance.now() - loopStartMs));
+    if (loopLenMs === 0) loopLenMs = elapsed;
+    logLine("Looper-Aufnahme beendet (" + (loopLenMs / 1000).toFixed(1) + " s)", false);
+    if (loopEvents.length > 0 && !loopPlaying) startLoopPlayback();
+  }
+  updateLoopUi();
+});
+
+$("loopPlayBtn").addEventListener("click", () => {
+  if (loopPlaying) stopLoopPlayback();
+  else startLoopPlayback();
+});
+
+$("loopClearBtn").addEventListener("click", () => {
+  loopRec = false;
+  stopLoopPlayback();
+  loopEvents = [];
+  loopLenMs = 0;
+  updateLoopUi();
+  logLine("Looper gelöscht", false);
+});
+
+$("loopExportBtn").addEventListener("click", () => {
+  const payload = { version: 1, lengthMs: loopLenMs, events: loopEvents };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+  a.download = "midi-jo-h-loop.json";
+  a.click();
+});
+
+$("loopImportBtn").addEventListener("click", () => $("loopFile").click());
+$("loopFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.events)) throw new Error("Ungültig");
+    stopLoopPlayback();
+    loopRec = false;
+    loopEvents = data.events;
+    loopLenMs = parseInt(data.lengthMs, 10) || Math.max(500, ...loopEvents.map(x => (x.t || 0) + 400));
+    updateLoopUi();
+    logLine("Loop geladen: " + f.name, false);
+  } catch (err){
+    showMsg("Loop-Datei ungültig.");
+  }
+});
+
+// Hook into noteOn / noteOff / triggerChord for live loop recording
+const _preLoopNoteOn = noteOn;
+noteOn = function(rawNote, v, ch = 0){
+  recordLoopEvent({ kind: $("chordMode").value !== "single" ? "chord" : "on", note: rawNote, vel: v, ch });
+  _preLoopNoteOn(rawNote, v, ch);
+};
+const _preLoopNoteOff = noteOff;
+noteOff = function(rawNote){
+  recordLoopEvent({ kind: $("chordMode").value !== "single" ? "off" : "off", note: rawNote });
+  _preLoopNoteOff(rawNote);
+};
+const _preLoopTriggerChord = triggerChord;
+triggerChord = function(triggerMidi, vel, ch = 0, explicitQual = null, labelOverride = null){
+  if (loopRec){
+    const now = performance.now();
+    if (!loopStartMs) loopStartMs = now;
+    const rel = loopLenMs > 0 ? ((now - loopStartMs) % loopLenMs) : (now - loopStartMs);
+    loopEvents.push({ kind: "chord", note: triggerMidi, vel, ch, qual: explicitQual, t: Math.max(0, Math.round(rel)) });
+    loopEvents.sort((a, b) => a.t - b.t);
+    updateLoopUi();
+  }
+  _preLoopTriggerChord(triggerMidi, vel, ch, explicitQual, labelOverride);
+};
+
+updateLoopUi();
+
+/* ---------- MIDI-Datei bei jedem ankommenden Ton (.mid / .midi) ---------- */
+let midSeqNotes = []; // [{ note, vel, ch }]
+let midSeqIdx = 0;
+const midSeqActiveNoteByTrigger = new Map(); // incomingRawNote -> playedMidSeqNote
+
+function parseStandardMidiFile(arrayBuffer){
+  const dv = new DataView(arrayBuffer);
+  const u8 = new Uint8Array(arrayBuffer);
+  const str4 = off => String.fromCharCode(u8[off], u8[off+1], u8[off+2], u8[off+3]);
+  if (arrayBuffer.byteLength < 14 || str4(0) !== "MThd"){
+    throw new Error("Keine gültige Standard-MIDI-Datei (MThd fehlt)");
+  }
+  const headerLen = dv.getUint32(4, false);
+  const numTracks = dv.getUint16(10, false);
+  let pos = 8 + headerLen;
+  const collected = [];
+
+  const readVarLen = () => {
+    let val = 0;
+    for (let k = 0; k < 4 && pos < u8.length; k++){
+      const b = u8[pos++];
+      val = (val << 7) | (b & 0x7F);
+      if (!(b & 0x80)) break;
+    }
+    return val;
+  };
+
+  for (let trk = 0; trk < numTracks && pos + 8 <= u8.length; trk++){
+    const cid = str4(pos);
+    const tlen = dv.getUint32(pos + 4, false);
+    pos += 8;
+    const tend = Math.min(u8.length, pos + tlen);
+    let runningStatus = 0;
+    let absTick = 0;
+
+    while (pos < tend){
+      const delta = readVarLen();
+      absTick += delta;
+      if (pos >= tend) break;
+
+      let b = u8[pos];
+      if (b & 0x80){
+        runningStatus = b;
+        pos++;
+      } else {
+        b = runningStatus;
+      }
+      if (!b) continue;
+
+      if (b === 0xFF){
+        if (pos >= tend) break;
+        const metaType = u8[pos++];
+        const mlen = readVarLen();
+        if (metaType === 0x2F){ pos = tend; break; }
+        pos = Math.min(tend, pos + mlen);
+      } else if (b === 0xF0 || b === 0xF7){
+        const slen = readVarLen();
+        pos = Math.min(tend, pos + slen);
+      } else {
+        const cmd = b & 0xF0;
+        const ch = b & 0x0F;
+        const d1 = pos < tend ? u8[pos++] : 0;
+        const d2 = (cmd === 0xC0 || cmd === 0xD0) ? 0 : (pos < tend ? u8[pos++] : 0);
+        if (cmd === 0x90 && d2 > 0){
+          collected.push({ note: d1 & 0x7F, vel: d2 & 0x7F, ch, tick: absTick, trk });
+        }
+      }
+    }
+    pos = tend;
+  }
+
+  // Stabil nach Track/Tick sortieren, damit Akkorde/Melodien in natürlicher Reihenfolge laufen
+  collected.sort((a, b) => (a.tick - b.tick) || (a.trk - b.trk));
+  return collected.map(({ note, vel, ch }) => ({ note, vel, ch }));
+}
+
+function updateMidSeqUi(){
+  const enabled = $("midSeqActive").checked && midSeqNotes.length > 0;
+  const badge = $("midSeqBadge");
+  badge.className = enabled ? "loop-badge play" : "loop-badge";
+  badge.textContent = enabled ? "Aktiv" : (midSeqNotes.length ? "Bereit" : "Aus");
+  $("midSeqResetBtn").disabled = midSeqNotes.length === 0;
+  $("midSeqPosInfo").textContent = midSeqNotes.length
+    ? "Ton " + Math.min(midSeqIdx + 1, midSeqNotes.length) + " / " + midSeqNotes.length
+    : "Ton 0 / 0";
+}
+
+function advanceMidSeqIndex(){
+  if (!midSeqNotes.length) return;
+  if ($("midSeqLoop").value === "clamp"){
+    midSeqIdx = Math.min(midSeqNotes.length - 1, midSeqIdx + 1);
+  } else {
+    midSeqIdx = (midSeqIdx + 1) % midSeqNotes.length;
+  }
+}
+
+$("midSeqFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    const parsed = parseStandardMidiFile(buf);
+    if (!parsed.length) throw new Error("Keine Note-On-Ereignisse in der MIDI-Datei gefunden");
+    midSeqNotes = parsed;
+    midSeqIdx = 0;
+    midSeqActiveNoteByTrigger.clear();
+    $("midSeqActive").checked = true;
+    $("midSeqClearBtn").hidden = false;
+    $("midSeqInfo").textContent = f.name + " · " + midSeqNotes.length + " Noten geladen";
+    updateMidSeqUi();
+    logLine("MIDI-Datei geladen: " + f.name + " (" + midSeqNotes.length + " Noten)", false);
+  } catch (err){
+    midSeqNotes = [];
+    midSeqIdx = 0;
+    $("midSeqInfo").textContent = "Fehler: " + (err && err.message ? err.message : err);
+    updateMidSeqUi();
+  }
+});
+
+$("midSeqClearBtn").addEventListener("click", () => {
+  midSeqNotes = [];
+  midSeqIdx = 0;
+  midSeqActiveNoteByTrigger.clear();
+  $("midSeqActive").checked = false;
+  $("midSeqFile").value = "";
+  $("midSeqClearBtn").hidden = true;
+  $("midSeqInfo").textContent = "Keine MIDI-Datei geladen";
+  updateMidSeqUi();
+});
+
+$("midSeqResetBtn").addEventListener("click", () => {
+  midSeqIdx = 0;
+  updateMidSeqUi();
+  logLine("MIDI-Sequenz auf Ton 1 gesetzt", false);
+});
+
+$("midSeqActive").addEventListener("change", updateMidSeqUi);
+$("midSeqLoop").addEventListener("change", updateMidSeqUi);
+
+// In noteOn / noteOff einklinken: bei jedem eingehenden Ton die nächste Note aus der MIDI-Datei abspielen
+const _preSeqNoteOn = noteOn;
+noteOn = function(rawNote, v, ch = 0){
+  if ($("midSeqActive").checked && midSeqNotes.length > 0){
+    const item = midSeqNotes[midSeqIdx];
+    const outNote = item.note;
+    const outVel = v || item.vel || 90;
+    midSeqActiveNoteByTrigger.set(rawNote, outNote);
+    advanceMidSeqIndex();
+    updateMidSeqUi();
+    _preSeqNoteOn(outNote, outVel, ch);
+    return;
+  }
+  _preSeqNoteOn(rawNote, v, ch);
+};
+
+const _preSeqNoteOff = noteOff;
+noteOff = function(rawNote){
+  if (midSeqActiveNoteByTrigger.has(rawNote)){
+    const mapped = midSeqActiveNoteByTrigger.get(rawNote);
+    midSeqActiveNoteByTrigger.delete(rawNote);
+    if ($("midSeqStepMode").value === "pair" && $("midSeqActive").checked && midSeqNotes.length > 0){
+      advanceMidSeqIndex();
+      updateMidSeqUi();
+    }
+    _preSeqNoteOff(mapped);
+    return;
+  }
+  _preSeqNoteOff(rawNote);
+};
+
+updateMidSeqUi();
+
+/* ---------- Kästchen ein- und ausklappbar ---------- */
+function setBoxCollapsed(box, collapsed){
+  if (!box) return;
+  box.classList.toggle("collapsed", collapsed);
+  const btn = box.querySelector(".collapse-btn");
+  if (btn){
+    btn.textContent = collapsed ? "+" : "–";
+    btn.setAttribute("aria-expanded", String(!collapsed));
+  }
+}
+
+document.querySelectorAll(".panel .box").forEach((box, idx) => {
+  box.dataset.boxIdx = String(idx);
+  const btn = box.querySelector(".collapse-btn");
+  const head = box.querySelector(".box-head");
+  if (btn){
+    btn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      setBoxCollapsed(box, !box.classList.contains("collapsed"));
+    });
+  }
+  if (head){
+    head.style.cursor = "pointer";
+    head.addEventListener("click", ev => {
+      if (ev.target.closest("button")) return;
+      setBoxCollapsed(box, !box.classList.contains("collapsed"));
+    });
+  }
+});
+
+$("collapseAllBtn").addEventListener("click", () => {
+  document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, true));
+});
+$("expandAllBtn").addEventListener("click", () => {
+  document.querySelectorAll(".panel .box").forEach(b => setBoxCollapsed(b, false));
+});
+
+/* ---------- WLAN-Harfe (WebSocket) + Bedienung + MIDI-Weitergabe ---------- */
+const HSCALES = ["A-Moll","Zig Moll","Zig Dur","D Moll Kurd 8+1","Pan Jo2","D Hijaz","D# BT-Tasten","D Hijaz (2)","Pan Jo2 (2)","D# BT-Tasten (2)"];
+const HT = { ton: [52,57,59,60,62,64,65,67,69,71], trans: 0, dis: 0, ch: null };   // ch = MIDI-Kanal der Harfe (aus Status), null = unbekannt
+let ws = null, wantWifi = false, wifiRetry = null, wifiFails = 0, statusTimer = null;
+
+HSCALES.forEach((n, i) => $("hTon").add(new Option(i + "  " + n, i)));
+for (let i = 0; i < 16; i++) $("hCh").add(new Option(i + 1, i));
+try { $("wifiHost").value = localStorage.getItem("harpHost") || ""; } catch (e) {}
+if (!$("wifiHost").value) $("wifiHost").value = (location.protocol === "http:" && location.hostname) ? location.hostname : "192.168.4.1";
+
+function setWifiStatus(kind, text){
+  $("wifiStatus").className = "status " + kind;
+  $("wifiStatusText").textContent = text;
+}
+function wifiButtons(connected){
+  $("wifiConnectBtn").hidden = connected;
+  $("wifiDisconnectBtn").hidden = !connected;
+}
+function termLog(t){
+  const l = $("termLog");
+  l.textContent += t;
+  if (l.textContent.length > 9000) l.textContent = l.textContent.slice(-6000);
+  l.scrollTop = l.scrollHeight;
+}
+
+function connectWifi(){
+  initAudio();
+  if (location.protocol === "https:"){
+    showMsg("Diese Seite wurde über https geladen und darf keine ungesicherte WLAN-Verbindung (ws://) zur Harfe öffnen. Speichere die Datei und öffne sie lokal oder über http://192.168.4.1.");
+    return;
+  }
+  const host = $("wifiHost").value.trim() || "192.168.4.1";
+  try { localStorage.setItem("harpHost", host); } catch (e) {}
+  wantWifi = true; clearTimeout(wifiRetry); HT.ch = null;
+  if (ws){ ws.onclose = null; try { ws.close(); } catch (e) {} }
+  setWifiStatus("busy", "WLAN: verbinde …");
+  try { ws = new WebSocket("ws://" + host + ":81/"); }
+  catch (e){ setWifiStatus("err", "WLAN: Adresse ungültig"); wantWifi = false; return; }
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    wifiFails = 0; showMsg("");
+    setWifiStatus("on", "WLAN: " + host);
+    wifiButtons(true);
+    logLine("WLAN verbunden: " + host, false);
+  };
+  ws.onclose = () => {
+    held.clear(); renderBadges(); stopAll(); kick();
+    wifiButtons(false);
+    if (wantWifi){
+      wifiFails++;
+      if (wifiFails === 3) showMsg("Keine Verbindung zur Harfe. Prüfe: Bist du im WLAN „MidiHarp-WLAN“? Wurde die Harfe mit gehaltenem Taster 2 gestartet (oder per Befehl Mode2)? Stimmt die Adresse?");
+      setWifiStatus("busy", "WLAN: getrennt, neuer Versuch …");
+      wifiRetry = setTimeout(connectWifi, 2000);
+    } else setWifiStatus("", "WLAN: nicht verbunden");
+  };
+  ws.onmessage = onWifiMsg;
+}
+function disconnectWifi(){
+  wantWifi = false; clearTimeout(wifiRetry);
+  if (ws) try { ws.close(); } catch (e) {}
+  setWifiStatus("", "WLAN: nicht verbunden");
+  wifiButtons(false);
+}
+function wifiSend(c){
+  if (ws && ws.readyState === 1) ws.send(c);
+  else if (ser.connected && ser.writer) serialSend(c);
+  else { termLog("Nicht verbunden: " + c + "\n"); showMsg("Die Harfe ist nicht verbunden. Klicke oben auf „WLAN-Harfe verbinden“ (oder USB-Serial mit SERIAL_COMMANDS 1)."); }
+}
+function hcmd(c){
+  wifiSend(c);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { if ((ws && ws.readyState === 1) || ser.connected) wifiSend("Status"); }, 200);
+}
+
+function onWifiMsg(ev){
+  if (typeof ev.data === "string") return onWifiText(ev.data);
+  const b = new Uint8Array(ev.data);
+  if (b.length >= 2 && (b[0] & 0x80)){
+    const type = b[0] & 0xF0, ch = b[0] & 15;
+    harpIn(type, ch, b[1], b.length > 2 ? b[2] : 0);
+  }
+}
+function onWifiText(t){
+  if (t.startsWith("STATUS ")) return onHarpStatus(t);
+  if (t.startsWith("TON ")){
+    const a = t.slice(4).trim().split(/\s+/).map(Number);
+    if (a.length >= 10){ HT.ton = a.slice(0, 10); drawHarpTon(); }
+    return;
+  }
+  if (t.startsWith("HELLO ")){ $("hInfo").textContent = "Verbunden: " + t.slice(6).trim(); return; }
+  termLog(t);
+}
+function drawHarpTon(){
+  $("hTonList").textContent = "Saiten: " + HT.ton.map(n => noteName(n + HT.trans + HT.dis)).join("  ");
+}
+function onHarpStatus(t){
+  const kv = {};
+  t.trim().split(/\s+/).slice(1).forEach(p => { const i = p.indexOf("="); if (i > 0) kv[p.slice(0, i)] = p.slice(i + 1); });
+  HT.trans = +kv.trans || 0; HT.dis = +kv.dis || 0; if (kv.ch !== undefined) HT.ch = +kv.ch; drawHarpTon();
+  const idle = el => document.activeElement !== el;
+  const setR = (id, v, out) => { if (v === undefined) return; const el = $(id); if (idle(el)) el.value = v; $(out).textContent = v; };
+  setR("hVel", kv.vel, "hVelV"); setR("hStrum", kv.strum, "hStrumV"); setR("hBpm", kv.bpm, "hBpmV");
+  setR("hZd", kv.zd, "hZdV"); setR("hAb", kv.abst, "hAbV");
+  $("hTransV").textContent = HT.trans;
+  $("hHoldV").textContent = kv.hold + " ms";
+  $("hAccV").textContent = "Typ " + kv.acc;
+  if (idle($("hTon"))) $("hTon").value = kv.ton;
+  if (idle($("hCh"))) $("hCh").value = kv.ch;
+  if (idle($("hInst"))) $("hInst").value = kv.inst;
+  document.querySelectorAll("#hSegSound button").forEach(b => b.classList.toggle("sel", b.dataset.c === "Sound" + kv.snd));
+  const flags = { moll: kv.moll, dis: kv.dis, ring: kv.ring, veldyn: kv.veldyn, metro: kv.metro, grove: kv.grove };
+  document.querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("sel", flags[b.dataset.t] === "1"));
+  const badge = $("hMode"); badge.textContent = kv.mode || "WLAN"; badge.className = "loop-badge play";
+  $("hInfo").textContent = "Firmware " + kv.ver + " · Modus " + kv.mode + " · Instrument " + kv.inst;
+}
+
+/* Alle Ereignisse der Harfe (BLE und WLAN) laufen hier durch: Weitergabe an MIDI-Ausgang, Begleitkanäle, Synth */
+function harpIn(type, ch, a, b){
+  if (type === 0xE0 && $("ignoreBend").checked) return;   // verstimmte Toene durch verirrte Bytes vermeiden
+  if (midiOutPort){
+    try { midiOutPort.send((type === 0xC0 || type === 0xD0) ? [type | ch, a] : [type | ch, a, b]); } catch (e) {}
+  }
+  // Begleitkanal nur, wenn der Harfenkanal bekannt ist und die Harfe selbst nicht auf diesem Kanal spielt
+  if (HT.ch !== null && ch !== HT.ch && (ch === 1 || ch === 2) && (type === 0x90 || type === 0x80) && $("accMode").value !== "synth"){
+    if (type === 0x90 && b > 0) accClick(ch, a, b);
+    return;
+  }
+  handleMidi(type, ch, a, b);
+}
+function accClick(ch, n, v){
+  if ($("accMode").value === "mute" || !ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  const groove = ch === 2;
+  o.type = groove ? "triangle" : "sine";
+  o.frequency.value = groove ? noteFreq(n) : (n === 57 ? 880 : 1320);
+  const amp = 0.06 + (v / 127) * 0.4, dur = groove ? 0.16 : 0.07;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(amp, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+  o.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+/* MIDI-Ausgänge (Web MIDI) */
+function fillOutputs(){
+  if (!midiAccess) return;
+  const sel = $("midiOutSel"), prev = sel.value;
+  sel.innerHTML = '<option value="">Kein Ausgang (nur Browser-Klang)</option>';
+  let n = 0;
+  midiAccess.outputs.forEach(o => { n++; sel.add(new Option(o.name, o.id)); });
+  if (!n) sel.innerHTML = '<option value="">Kein MIDI-Ausgang gefunden (loopMIDI / IAC anlegen)</option>';
+  sel.disabled = n === 0;
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  setOutPort();
+}
+function setOutPort(){
+  const id = $("midiOutSel").value;
+  midiOutPort = (midiAccess && id) ? (midiAccess.outputs.get(id) || null) : null;
+  setVolume();
+}
+$("midiOutSel").addEventListener("change", setOutPort);
+$("muteLocal").addEventListener("change", setVolume);
+
+/* Bedienelemente */
+$("wifiConnectBtn").addEventListener("click", connectWifi);
+$("wifiDisconnectBtn").addEventListener("click", disconnectWifi);
+$("wifiHost").addEventListener("keydown", e => { if (e.key === "Enter") connectWifi(); });
+document.querySelectorAll("button[data-c]").forEach(b => b.addEventListener("click", () => {
+  initAudio();
+  let c = b.dataset.c;
+  if (b.dataset.c0 && b.classList.contains("sel")) c = b.dataset.c0;
+  hcmd(c);
+}));
+$("hStatusBtn").addEventListener("click", () => wifiSend("Status"));
+$("hTon").addEventListener("change", e => hcmd("Ton" + e.target.value));
+$("hCh").addEventListener("change", e => hcmd("Ch" + e.target.value));
+$("hInstBtn").addEventListener("click", () => hcmd("II" + String(Math.max(0, Math.min(127, +$("hInst").value || 0))).padStart(3, "0")));
+$("hVel").addEventListener("change", e => hcmd("Vel" + e.target.value));
+$("hStrum").addEventListener("change", e => hcmd("Strum" + e.target.value));
+$("hBpm").addEventListener("change", e => hcmd("BPM" + e.target.value));
+$("hZd").addEventListener("change", e => hcmd("Zd" + Math.round(e.target.value * 10)));
+$("hAb").addEventListener("change", e => hcmd("Ab" + e.target.value));
+[["hVel","hVelV"],["hStrum","hStrumV"],["hBpm","hBpmV"],["hAb","hAbV"]].forEach(([a, o]) => $(a).addEventListener("input", e => { $(o).textContent = e.target.value; }));
+$("hZd").addEventListener("input", e => { $("hZdV").textContent = (+e.target.value).toFixed(1); });
+$("hModeBtn").addEventListener("click", () => { if (confirm("Die Harfe startet neu und wechselt den Modus (BLE, WLAN, Bluetooth-Serial). Die WLAN-Verbindung bricht dabei ab. Fortfahren?")) wifiSend("Mode"); });
+$("hDefBtn").addEventListener("click", () => { if (confirm("Alle Einstellungen der Harfe auf Werkseinstellung zurücksetzen?")) hcmd("Defaults"); });
+$("hResetBtn").addEventListener("click", () => { if (confirm("Harfe neu starten?")) wifiSend("Reset"); });
+$("termClearBtn").addEventListener("click", () => { $("termLog").textContent = ""; });
+$("termForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("termCmd").value.trim();
+  if (v){ termLog("> " + v + "\n"); hcmd(v); $("termCmd").value = ""; }
+});
+
+/* ---------- USB-Serial (Web Serial): rohe MIDI-Bytes der Harfe ---------- */
+const ser = { port: null, reader: null, writer: null, keep: false, connected: false, rx: 0, msgs: 0, lines: 0, ignoreUntil: 0 };
+
+class SerialMidiParser {
+  constructor(onMsg, onText){
+    this.onMsg = onMsg; this.onText = onText;
+    this.running = 0; this.buf = []; this.exp = 0; this.sysex = false; this.text = [];
+  }
+  flushText(){
+    if (!this.text.length) return;
+    const s = new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(this.text)).trim();
+    this.text = [];
+    if (s) this.onText(s);
+  }
+  need(st){ const t = st & 0xF0; return (t === 0xC0 || t === 0xD0) ? 1 : 2; }
+  feed(u8){
+    const smart = $("serParser").value === "smart";
+    for (let i = 0; i < u8.length; i++){
+      const b = u8[i];
+      if (b >= 0xF8) continue;                                   // Realtime (Clock, Active Sensing) ignorieren
+      if (b & 0x80){
+        this.flushText();
+        if (b === 0xF0){ this.sysex = true; continue; }
+        if (b === 0xF7){ this.sysex = false; continue; }
+        this.sysex = false;
+        if (b < 0xF0){ this.buf = [b]; this.exp = this.need(b) + 1; if (!smart) this.running = b; }
+        else { this.buf = []; this.exp = 0; this.running = 0; }
+        continue;
+      }
+      if (this.sysex) continue;
+      if (this.exp > 0){
+        this.buf.push(b);
+        if (this.buf.length === this.exp){ this.onMsg(new Uint8Array(this.buf)); this.buf = []; this.exp = 0; }
+        continue;
+      }
+      if (!smart && this.running){                               // Running Status nur im Rohmodus (Textzeilen wuerden sonst als Noten gelesen)
+        this.buf = [this.running, b]; this.exp = this.need(this.running) + 1;
+        if (this.buf.length === this.exp){ this.onMsg(new Uint8Array(this.buf)); this.buf = []; this.exp = 0; }
+        continue;
+      }
+      if (smart){
+        if (b === 0x0A || b === 0x0D) this.flushText();
+        else if (b >= 0x20 && b <= 0x7E){ this.text.push(b); if (this.text.length > 240) this.flushText(); }
+      }
+    }
+  }
+}
+const serParser = new SerialMidiParser(
+  m => { ser.msgs++; $("serMsgs").textContent = ser.msgs; harpIn(m[0] & 0xF0, m[0] & 15, m[1], m.length > 2 ? m[2] : 0); },
+  line => { ser.lines++; $("serLines").textContent = ser.lines; onWifiText(line + "\n"); }
+);
+
+function serUi(connected, baud){
+  $("serConnectBtn").disabled = connected;
+  $("serDisconnectBtn").disabled = !connected;
+  $("serBaud").disabled = connected;
+  $("serParser").disabled = connected;
+  const b = $("serBadge");
+  b.textContent = connected ? "Verbunden (" + baud + ")" : "Getrennt";
+  b.className = "loop-badge" + (connected ? " play" : "");
+  $("serialBtn").textContent = connected ? "USB-Serial trennen" : "USB-Serial";
+}
+async function connectSerial(){
+  initAudio();
+  if (!("serial" in navigator)){ showMsg("Web Serial wird in diesem Browser nicht unterstützt. Nimm Chrome, Chromium, Edge oder Brave."); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    const baud = parseInt($("serBaud").value, 10) || 115200;
+    await port.open({ baudRate: baud, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+    try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}   // verhindert bei vielen Boards den Reset beim Oeffnen
+    ser.port = port; ser.connected = true; ser.keep = true; ser.ignoreUntil = performance.now() + 1500; ser.tail = []; setBend(0); HT.ch = null;   // Startmeldungen des ESP32 ignorieren
+    ser.writer = port.writable ? port.writable.getWriter() : null;
+    serParser.running = 0; serParser.buf = []; serParser.exp = 0; serParser.text = [];
+    serUi(true, baud);
+    logLine("USB-Serial verbunden (" + baud + " Baud)", false);
+    const other = (ws && ws.readyState === 1) || (device && device.gatt && device.gatt.connected);
+    showMsg(other ? "Achtung: Die Harfe ist zusätzlich per WLAN oder BLE verbunden. Dann klingt jeder Ton doppelt. Trenne eine der Quellen." : "");
+    serialLoop();
+  } catch (err){
+    if (err && err.name !== "NotFoundError") showMsg("USB-Serial fehlgeschlagen: " + (err.message || err) + ". Unter Linux: Benutzer in die Gruppe dialout aufnehmen. Der Port darf nicht von einem anderen Programm belegt sein.");
+  }
+}
+async function serialLoop(){
+  while (ser.port && ser.port.readable && ser.keep){
+    try {
+      ser.reader = ser.port.readable.getReader();
+      while (true){
+        const { value, done } = await ser.reader.read();
+        if (done) break;
+        if (value && value.length){
+          ser.rx += value.length; $("serBytes").textContent = ser.rx;
+          ser.tail = (ser.tail || []).concat(Array.from(value)).slice(-24);
+          $("serHex").textContent = "Letzte Bytes: " + ser.tail.map(x => x.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+          if (performance.now() >= ser.ignoreUntil) serParser.feed(value);
+          else { serParser.buf = []; serParser.exp = 0; serParser.text = []; serParser.running = 0; }
+        }
+      }
+    } catch (err){
+      if (ser.keep) logLine("USB-Serial Lesefehler: " + (err.message || err), false);
+    } finally {
+      if (ser.reader){ try { ser.reader.releaseLock(); } catch (e) {} ser.reader = null; }
+    }
+  }
+  await disconnectSerial(true);
+}
+async function disconnectSerial(silent){
+  ser.keep = false;
+  if (ser.reader){ try { await ser.reader.cancel(); } catch (e) {} }
+  if (ser.writer){ try { ser.writer.releaseLock(); } catch (e) {} ser.writer = null; }
+  if (ser.port){ try { await ser.port.close(); } catch (e) {} ser.port = null; }
+  if (ser.connected){
+    ser.connected = false;
+    held.clear(); renderBadges(); stopAll(); kick();
+    serUi(false);
+    if (!silent) logLine("USB-Serial getrennt", false);
+    else showMsg("Die USB-Serial-Verbindung wurde unterbrochen. Kabel prüfen und neu verbinden.");
+  }
+}
+async function serialSend(text){
+  if (!ser.connected || !ser.writer) return;
+  try { await ser.writer.write(new TextEncoder().encode(text + "\n")); }
+  catch (err){ logLine("USB-Serial Sendefehler: " + (err.message || err), false); }
+}
+$("serConnectBtn").addEventListener("click", connectSerial);
+$("serDisconnectBtn").addEventListener("click", () => disconnectSerial(false));
+$("serialBtn").addEventListener("click", () => { if (ser.connected) disconnectSerial(false); else connectSerial(); });
+
+/* ---------- Start ---------- */
+window.addEventListener("resize", resize);
+updateMaxDurLabel();
+resize();
+
+// Gespeicherten SoundFont automatisch aus IndexedDB wiederherstellen
+(async () => {
+  try {
+    const saved = await idbOp("readonly", s => s.get("lastSf2"));
+    if (saved && saved.buf){
+      await applySfBuffer(saved.name, saved.buf, false);
+      $("sfInfo").textContent += " (aus Speicher)";
+    }
+  } catch(e){}
+})();
+</script>
+</body>
+</html>
