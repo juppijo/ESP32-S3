@@ -388,7 +388,7 @@
 				<label>Bis <input type="date" class="sch-d-to" aria-label="Enddatum (optional)"></label>
 			</div>
 		</div>
-		<p class="note">Schaltet täglich zu diesen Uhrzeiten – optional begrenzt auf einen Zeitraum („Von“ / „Bis“ Datum; leer lassen = jeden Tag). Die Zeitschaltuhr läuft im ESP32 und wird dauerhaft gespeichert.</p>
+		<p class="note">Schaltet täglich zu diesen Uhrzeiten – optional begrenzt auf einen Zeitraum („Von“ / „Bis“ Datum; leer lassen = jeden Tag). Die Zeitschaltuhr läuft im ESP32. Die der Kerze wird dort dauerhaft gespeichert; die der LEDs 1–4 merkt sich diese Seite je LED im Browser und schickt sie beim Öffnen an den ESP32 zurück.</p>
 		<p class="note" id="esp-time"></p>
 	</section>
 
@@ -965,10 +965,11 @@
 	document.addEventListener('fullscreenchange', updateFullBtn);
 	document.addEventListener('webkitfullscreenchange', updateFullBtn);
 
-		// ───────── Zeitschaltuhr (läuft im ESP32, dauerhaft gespeichert) ─────────
+		// ───────── Zeitschaltuhr (Kerze: dauerhaft im ESP32 · LED 1–4: im Browser gemerkt) ─────────
 	(function () {
 		const p2 = n => String(n).padStart(2, '0');
 		const NAMES = { kerze: 'Kerze', led1: 'LED 1', led2: 'LED 2', led3: 'LED 3', led4: 'LED 4' };
+		const LEDS = ['led1', 'led2', 'led3', 'led4'];
 		const boxes = {};
 		document.querySelectorAll('.sch').forEach(b => {
 			boxes[b.dataset.dev] = {
@@ -980,8 +981,42 @@
 			};
 		});
 
+		// Je LED ein eigener Speicherplatz im Browser (die Kerze bleibt beim ESP32)
+		const skey = d => 'sch-' + d;
+		const local = {};
+		LEDS.forEach(d => {
+			try {
+				const v = JSON.parse(localStorage.getItem(skey(d)) || 'null');
+				if (v && typeof v === 'object') local[d] = v;
+			} catch {}
+		});
+		function readBox(d) {
+			const b = boxes[d];
+			return { on: b.cb.checked ? 1 : 0, ton: b.ton.value, toff: b.toff.value, dfrom: b.dfrom.value, dto: b.dto.value };
+		}
+		function saveLocal(d) {
+			const v = readBox(d);
+			local[d] = v;
+			try { localStorage.setItem(skey(d), JSON.stringify(v)); } catch {}
+		}
+		function showBox(d, v) {
+			const b = boxes[d];
+			b.cb.checked = !!v.on;
+			b.ton.value = v.ton || '';
+			b.toff.value = v.toff || '';
+			b.dfrom.value = v.dfrom || '';
+			b.dto.value = v.dto || '';
+		}
+		function zeitPath(d, v) {
+			const [oh, om] = v.ton.split(':').map(Number);
+			const [fh, fm] = v.toff.split(':').map(Number);
+			return `/zeit?dev=${d}&on=${v.on ? 1 : 0}&onh=${oh}&onm=${om}&offh=${fh}&offm=${fm}`
+				+ `&dfrom=${encodeURIComponent(v.dfrom || '')}&dto=${encodeURIComponent(v.dto || '')}`;
+		}
+
 		function apply(z) {
 			for (const d in boxes) {
+				if (d in local) { showBox(d, local[d]); continue; }   // LED mit gemerkter Zeitschaltung: sie gilt
 				const p = z[d]; if (!p) continue;
 				boxes[d].cb.checked  = !!p.on;
 				boxes[d].ton.value   = p2(p.onh)  + ':' + p2(p.onm);
@@ -1004,24 +1039,35 @@
 			} finally { clearTimeout(t); }
 		}
 
+		// Gemerkte LED-Zeitschaltungen einmal je Seitenaufruf an den ESP32 zurückschicken
+		let restored = false;
+		async function restoreSchedules() {
+			if (restored) return;
+			restored = true;
+			for (const d of LEDS) {
+				const v = local[d];
+				if (!v || !v.ton || !v.toff) continue;
+				try { await zfetch(zeitPath(d, v)); }
+				catch { restored = false; return; }      // nächster Verbindungsversuch probiert es erneut
+			}
+		}
+
 		window.loadZeit = async function () {
-			try { apply(await zfetch('/zeit')); }
+			try { apply(await zfetch('/zeit')); await restoreSchedules(); }
 			catch (e) { if (e && e.message === 'HTTP 404') showStatus('ESP32 kennt /zeit nicht – bitte den aktuellen Sketch hochladen.', false); }
 		};
 
 		async function push(d) {
 			const b = boxes[d];
 			if (!b.ton.value || !b.toff.value) return;
-			const [oh, om] = b.ton.value.split(':').map(Number);
-			const [fh, fm] = b.toff.value.split(':').map(Number);
-			const df = encodeURIComponent(b.dfrom.value || '');
-			const dt = encodeURIComponent(b.dto.value || '');
+			if (LEDS.includes(d)) saveLocal(d);            // sofort merken, auch wenn der ESP32 gerade nicht erreichbar ist
 			touch();
 			try {
-				apply(await zfetch(`/zeit?dev=${d}&on=${b.cb.checked ? 1 : 0}&onh=${oh}&onm=${om}&offh=${fh}&offm=${fm}&dfrom=${df}&dto=${dt}`));
+				apply(await zfetch(zeitPath(d, readBox(d))));
 				setOnline(true);
 				const dateInfo = (b.dfrom.value || b.dto.value) ? ` [${b.dfrom.value || '…'} bis ${b.dto.value || '…'}]` : '';
-				showStatus(`${NAMES[d]}: ${b.cb.checked ? `An ${b.ton.value} · Aus ${b.toff.value}${dateInfo}` : 'Zeitschaltuhr aus'} – im ESP32 gespeichert`);
+				const where = LEDS.includes(d) ? 'im Browser gemerkt, an ESP32 gesendet' : 'im ESP32 gespeichert';
+				showStatus(`${NAMES[d]}: ${b.cb.checked ? `An ${b.ton.value} · Aus ${b.toff.value}${dateInfo}` : 'Zeitschaltuhr aus'} – ${where}`);
 			} catch (e) { setOnline(false); showStatus(friendlyError(e), false); }
 		}
 

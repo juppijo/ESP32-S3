@@ -144,7 +144,7 @@
 	#status.ok{color:var(--ok);} #status.err{color:var(--err);}
 	footer{margin-top:10px; color:var(--mute); font-size:.78rem;}
 
-		/* ───── Zeitschaltuhr ───── */
+	/* ───── Zeitschaltuhr ───── */
 	.sch{margin:12px 0; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:rgba(29,22,35,.6);}
 	.sch .head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; font-weight:600;}
 	.sch .head label{display:flex; align-items:center; gap:8px; font-weight:600; color:var(--mute); font-size:.92rem;}
@@ -328,7 +328,7 @@
 			<button type="button" class="btn primary" id="leds-all-on">Alle 4 an</button>
 			<button type="button" class="btn" id="leds-all-off">Alle 4 aus</button>
 		</div>
-		<p class="hint">Digital An/Aus (3,3 V) für Flacker-LEDs mit eigenem Chip.</p>
+		<p class="hint">Digital An/Aus (3,3 V) für Flacker-LEDs mit eigenem Chip. Zustände werden gespeichert und beim Öffnen wiederhergestellt.</p>
 	</section>
 
 	<section>
@@ -388,7 +388,7 @@
 				<label>Bis <input type="date" class="sch-d-to" aria-label="Enddatum (optional)"></label>
 			</div>
 		</div>
-		<p class="note">Schaltet täglich zu diesen Uhrzeiten – optional begrenzt auf einen Zeitraum („Von“ / „Bis“ Datum; leer lassen = jeden Tag). Die Zeitschaltuhr läuft im ESP32 und wird dauerhaft gespeichert.</p>
+		<p class="note">Kerze läuft im ESP32. Die Zeitpläne der 4 LEDs werden im Browser gespeichert und automatisch über /set geschaltet (solange die Seite geöffnet ist) sowie beim Öffnen wiederhergestellt.</p>
 		<p class="note" id="esp-time"></p>
 	</section>
 
@@ -417,7 +417,7 @@
 <script>
 	const $ = id => document.getElementById(id);
 
-	// ───────── Verbindung (wie in RBG4) ─────────
+	// ───────── Verbindung ─────────
 	let savedIp = '';
 	try { savedIp = localStorage.getItem('esp32ip') || ''; } catch {}
 
@@ -509,20 +509,36 @@
 	$('ip').value = savedIp;
 	updateHint();
 
-	// ───────── Senden (immer nur der neueste Befehl, kein Stau) ─────────
-	let sending = false, pendingPath = null;
+	// ───────── Senden mit Warteschlange ─────────
+	let sending = false;
+	const sendQueue = [];
 
 	async function pump() {
 		if (sending) return;
 		sending = true;
-		while (pendingPath) {
-			const path = pendingPath; pendingPath = null;
+		while (sendQueue.length > 0) {
+			const path = sendQueue.shift();
 			try { await call(path, 4000); setOnline(true); }
 			catch (e) { setOnline(false); showStatus(friendlyError(e), false); }
 		}
 		sending = false;
 	}
-	function send(path) { pendingPath = path; pump(); }
+
+	function send(path) {
+		if (path.startsWith('/set?pin=')) {
+			const pinPrefix = path.split('&')[0];
+			const idx = sendQueue.findIndex(p => p.startsWith(pinPrefix));
+			if (idx !== -1) sendQueue[idx] = path;
+			else sendQueue.push(path);
+		} else if (path.startsWith('/kerze?')) {
+			const idx = sendQueue.findIndex(p => p.startsWith('/kerze?'));
+			if (idx !== -1) sendQueue[idx] = path;
+			else sendQueue.push(path);
+		} else {
+			sendQueue.push(path);
+		}
+		pump();
+	}
 
 	// ───────── Zustand & Anzeige ─────────
 	const MODES = ['steady', 'flicker', 'pulse'];
@@ -594,28 +610,23 @@
 		readout(s);
 	}
 
-	async function applyState(s, force) {
+	function applyState(s, force) {
 		model = s;
 		setGlow(s.out / 255);
-		// Beim ersten Verbinden zuerst die lokal gespeicherten LED-Zustände
-		// einzeln an den ESP32 übertragen. Die Zeitschaltungen werden weiterhin
-		// wie bisher direkt vom ESP32 geladen.
 		if (force) {
-			if (window.loadZeit) await window.loadZeit();
-			if (window.syncAllLedPins) await window.syncAllLedPins();
+			if (window.restoreOrSyncLeds) window.restoreOrSyncLeds(s);
+			if (window.loadZeit) window.loadZeit();
 		}
-		if (!force && Date.now() - lastTouch < 2500) {     // Nutzer bedient gerade: Regler nicht überschreiben
+		if (!force && (Date.now() - lastTouch < 2500 || sending || sendQueue.length > 0)) {
 			if (s.mode === 'fade') readout(s);
 			return;
 		}
 		render(s);
 		updateSleep(s);
 		updateAlarm(s);
-		// Den ESP32-Zustand erst bei späteren Statusabfragen übernehmen.
-		// Beim ersten Verbinden haben die lokal gespeicherten Zustände Vorrang.
-		if (!force && Array.isArray(s.leds) && window.syncLedPin) {
+		if (Array.isArray(s.leds) && window.syncLedPin) {
 			[13, 14, 15, 16].forEach((p, idx) => window.syncLedPin(p, s.leds[idx] > 0 ? 1 : 0));
-		} else if (!force && s.led !== undefined && window.syncLedPin) {
+		} else if (s.led !== undefined && window.syncLedPin) {
 			window.syncLedPin(13, s.led > 0 ? 1 : 0);
 		}
 	}
@@ -630,7 +641,7 @@
 		try {
 			const s = await getState();
 			setOnline(true);
-			await applyState(s, firstSync);
+			applyState(s, firstSync);
 			firstSync = false;
 		} catch (e) {
 			setOnline(false);
@@ -643,13 +654,23 @@
 		if (document.visibilityState === 'visible') { firstSync = true; poll(); }
 	});
 
-	// ───────── Kerzen-LEDs an GPIO13–16 (digital An/Aus) ─────────
+	// ───────── Kerzen-LEDs an GPIO13–16 (einzeln gespeichert & wiederhergestellt) ─────────
 	(function () {
 		const pins = [13, 14, 15, 16];
 		const state = { 13: 0, 14: 0, 15: 0, 16: 0 };
+		let hasStoredState = false;
+
 		try {
-			const saved = JSON.parse(localStorage.getItem('extra-leds-state') || '{}');
-			pins.forEach(p => { if (saved[p]) state[p] = 1; });
+			const raw = localStorage.getItem('extra-leds-state');
+			if (raw) {
+				const saved = JSON.parse(raw);
+				pins.forEach(p => {
+					if (p in saved) {
+						state[p] = saved[p] ? 1 : 0;
+						hasStoredState = true;
+					}
+				});
+			}
 		} catch {}
 
 		function saveLocal() {
@@ -674,19 +695,56 @@
 			}
 		};
 
-		async function restorePinsToEsp32() {
-			// Jeder Pin wird separat gesetzt, damit die vier LEDs unabhängig bleiben.
-			// Die Zustände stammen aus localStorage und werden nicht voneinander abgeleitet.
-			for (const pin of pins) {
-				try {
-					await call(`/set?pin=${pin}&state=${state[pin]}`, 3000);
-				} catch (e) {
-					setOnline(false);
-					showStatus(friendlyError(e), false);
-					return;
-				}
+		window.setLedPinProgrammatic = function (pin, val, reasonText) {
+			if (!(pin in state)) return;
+			const v = val ? 1 : 0;
+			if (state[pin] !== v) {
+				touch();
+				state[pin] = v;
+				hasStoredState = true;
+				renderBtn(pin);
+				saveLocal();
+				send(`/set?pin=${pin}&state=${v}`);
+				if (reasonText) showStatus(reasonText);
 			}
-		}
+		};
+
+		window.getLedPinState = function (pin) {
+			return state[pin] ? 1 : 0;
+		};
+
+		window.restoreOrSyncLeds = async function (kstateData) {
+			if (hasStoredState) {
+				touch();
+				let restoredCount = 0;
+				pins.forEach((p, idx) => {
+					renderBtn(p);
+					const espVal = (kstateData && Array.isArray(kstateData.leds)) ? (kstateData.leds[idx] > 0 ? 1 : 0) : null;
+					if (espVal === null || espVal !== state[p]) {
+						send(`/set?pin=${p}&state=${state[p]}`);
+						restoredCount++;
+					}
+				});
+				if (restoredCount > 0) {
+					showStatus('Gespeicherte LED-Zustände (GPIO13–16) wiederhergestellt');
+				}
+			} else {
+				try {
+					const r = await fetch(getBase() + '/status', { mode: 'cors', cache: 'no-store' });
+					if (!r.ok) return;
+					const data = await r.json();
+					if (Array.isArray(data.pins)) {
+						data.pins.forEach(item => {
+							if (item.pin in state) {
+								state[item.pin] = item.value ? 1 : 0;
+								renderBtn(item.pin);
+							}
+						});
+						saveLocal();
+					}
+				} catch {}
+			}
+		};
 
 		pins.forEach(renderBtn);
 
@@ -696,30 +754,29 @@
 				const pin = +btn.dataset.pin;
 				const next = state[pin] ? 0 : 1;
 				state[pin] = next;
+				hasStoredState = true;
 				renderBtn(pin);
 				saveLocal();
 				send(`/set?pin=${pin}&state=${next}`);
-				showStatus(`LED GPIO${pin}: ${next ? 'An' : 'Aus'}`);
+				showStatus(`LED GPIO${pin}: ${next ? 'An' : 'Aus'} (gespeichert)`);
 			});
 		});
 
 		$('leds-all-on').addEventListener('click', () => {
 			touch();
-			pins.forEach(p => { state[p] = 1; renderBtn(p); });
+			pins.forEach(p => { state[p] = 1; renderBtn(p); send(`/set?pin=${p}&state=1`); });
+			hasStoredState = true;
 			saveLocal();
-			send('/leds?state=1');
-			showStatus('Alle 4 LEDs (GPIO13–16): An');
+			showStatus('Alle 4 LEDs (GPIO13–16): An (gespeichert)');
 		});
 
 		$('leds-all-off').addEventListener('click', () => {
 			touch();
-			pins.forEach(p => { state[p] = 0; renderBtn(p); });
+			pins.forEach(p => { state[p] = 0; renderBtn(p); send(`/set?pin=${p}&state=0`); });
+			hasStoredState = true;
 			saveLocal();
-			send('/leds?state=0');
-			showStatus('Alle 4 LEDs (GPIO13–16): Aus');
+			showStatus('Alle 4 LEDs (GPIO13–16): Aus (gespeichert)');
 		});
-
-		window.syncAllLedPins = restorePinsToEsp32;
 	})();
 
 	// ───────── Betriebsart & Regler ─────────
@@ -935,11 +992,15 @@
 	document.addEventListener('fullscreenchange', updateFullBtn);
 	document.addEventListener('webkitfullscreenchange', updateFullBtn);
 
-		// ───────── Zeitschaltuhr (läuft im ESP32, dauerhaft gespeichert) ─────────
+	// ───────── Zeitschaltuhr (Kerze im ESP32 + Browser-Fallback für LED 1–4 über /set) ─────────
 	(function () {
 		const p2 = n => String(n).padStart(2, '0');
 		const NAMES = { kerze: 'Kerze', led1: 'LED 1', led2: 'LED 2', led3: 'LED 3', led4: 'LED 4' };
+		const LED_PINS = { led1: 13, led2: 14, led3: 15, led4: 16 };
+		const LED_DEVS = ['led1', 'led2', 'led3', 'led4'];
 		const boxes = {};
+		const lastAutoTarget = { led1: null, led2: null, led3: null, led4: null };
+
 		document.querySelectorAll('.sch').forEach(b => {
 			boxes[b.dataset.dev] = {
 				cb: b.querySelector('.sch-on'),
@@ -950,19 +1011,57 @@
 			};
 		});
 
+		function getLocalBackup() {
+			try { return JSON.parse(localStorage.getItem('esp32-led-schedules') || '{}'); } catch { return {}; }
+		}
+
+		function saveLedSchedulesLocal() {
+			const data = {};
+			for (const d of LED_DEVS) {
+				const b = boxes[d];
+				if (!b || !b.ton.value || !b.toff.value) continue;
+				const [oh, om] = b.ton.value.split(':').map(Number);
+				const [fh, fm] = b.toff.value.split(':').map(Number);
+				data[d] = {
+					on: b.cb.checked ? 1 : 0,
+					onh: oh, onm: om,
+					offh: fh, offm: fm,
+					dfrom: b.dfrom.value || '',
+					dto: b.dto.value || ''
+				};
+			}
+			try { localStorage.setItem('esp32-led-schedules', JSON.stringify(data)); } catch {}
+		}
+
+		function applyDevice(d, p) {
+			if (!boxes[d] || !p) return;
+			boxes[d].cb.checked  = !!p.on;
+			boxes[d].ton.value   = p2(p.onh)  + ':' + p2(p.onm);
+			boxes[d].toff.value  = p2(p.offh) + ':' + p2(p.offm);
+			boxes[d].dfrom.value = p.dfrom || '';
+			boxes[d].dto.value   = p.dto   || '';
+		}
+
 		function apply(z) {
-			for (const d in boxes) {
-				const p = z[d]; if (!p) continue;
-				boxes[d].cb.checked  = !!p.on;
-				boxes[d].ton.value   = p2(p.onh)  + ':' + p2(p.onm);
-				boxes[d].toff.value  = p2(p.offh) + ':' + p2(p.offm);
-				boxes[d].dfrom.value = p.dfrom || '';
-				boxes[d].dto.value   = p.dto   || '';
+			if (z.kerze) applyDevice('kerze', z.kerze);
+			const localLeds = getLocalBackup();
+			for (const d of LED_DEVS) {
+				if (localLeds[d]) {
+					applyDevice(d, localLeds[d]);
+				} else if (z[d]) {
+					applyDevice(d, z[d]);
+				}
 			}
 			const dt = z.date ? ` (${z.date})` : '';
 			$('esp-time').textContent = z.now >= 0
 				? `ESP-Zeit: ${p2(Math.floor(z.now / 60))}:${p2(z.now % 60)}${dt}`
-				: 'ESP-Uhrzeit noch nicht per NTP synchronisiert – Zeitschaltuhr wartet.';
+				: 'ESP-Uhrzeit noch nicht per NTP synchronisiert (Browser-Zeitschaltuhr für LED 1–4 aktiv).';
+		}
+
+		// Beim Laden sofort gespeicherte LED-Zeitpläne aus dem Browser anzeigen
+		const initialLocal = getLocalBackup();
+		for (const d of LED_DEVS) {
+			if (initialLocal[d]) applyDevice(d, initialLocal[d]);
 		}
 
 		async function zfetch(path) {
@@ -975,9 +1074,64 @@
 		}
 
 		window.loadZeit = async function () {
-			try { apply(await zfetch('/zeit')); }
-			catch (e) { if (e && e.message === 'HTTP 404') showStatus('ESP32 kennt /zeit nicht – bitte den aktuellen Sketch hochladen.', false); }
+			try {
+				const espZeit = await zfetch('/zeit');
+				apply(espZeit);
+				saveLedSchedulesLocal();
+			} catch (e) {
+				if (e && e.message === 'HTTP 404') showStatus('ESP32 kennt /zeit nicht – Browser-Zeitschaltuhr für LED 1–4 läuft.', false);
+			}
 		};
+
+		function isScheduleActiveNow(b, nowDate) {
+			if (!b.cb.checked || !b.ton.value || !b.toff.value) return null;
+			const yyyy = nowDate.getFullYear();
+			const mm = p2(nowDate.getMonth() + 1);
+			const dd = p2(nowDate.getDate());
+			const todayStr = `${yyyy}-${mm}-${dd}`;
+
+			if (b.dfrom.value && todayStr < b.dfrom.value) return 0;
+			if (b.dto.value && todayStr > b.dto.value) return 0;
+
+			const [oh, om] = b.ton.value.split(':').map(Number);
+			const [fh, fm] = b.toff.value.split(':').map(Number);
+			const onMin = oh * 60 + om;
+			const offMin = fh * 60 + fm;
+			const curMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+			if (onMin === offMin) return 0;
+			if (onMin < offMin) {
+				return (curMin >= onMin && curMin < offMin) ? 1 : 0;
+			} else {
+				// Über Mitternacht (z. B. 22:00 bis 02:00)
+				return (curMin >= onMin || curMin < offMin) ? 1 : 0;
+			}
+		}
+
+		function checkLedSchedules(forceEvaluate) {
+			const now = new Date();
+			for (const d of LED_DEVS) {
+				const b = boxes[d];
+				const pin = LED_PINS[d];
+				const target = isScheduleActiveNow(b, now);
+				if (target === null) {
+					lastAutoTarget[d] = null;
+					continue;
+				}
+				// Nur schalten, wenn sich der Soll-Zustand des Zeitplans ändert (oder beim Aktivieren/Laden erzwungen wird),
+				// damit manuelle Klicks auf LED 1–4 nicht sofort wieder überschrieben werden.
+				if (forceEvaluate || lastAutoTarget[d] !== target) {
+					lastAutoTarget[d] = target;
+					if (window.setLedPinProgrammatic) {
+						window.setLedPinProgrammatic(
+							pin,
+							target,
+							`Zeitschaltuhr ${NAMES[d]} (GPIO${pin}): ${target ? 'An' : 'Aus'}`
+						);
+					}
+				}
+			}
+		}
 
 		async function push(d) {
 			const b = boxes[d];
@@ -987,6 +1141,18 @@
 			const df = encodeURIComponent(b.dfrom.value || '');
 			const dt = encodeURIComponent(b.dto.value || '');
 			touch();
+
+			if (LED_DEVS.includes(d)) {
+				saveLedSchedulesLocal();
+				lastAutoTarget[d] = null;
+				checkLedSchedules(true);
+				const dateInfo = (b.dfrom.value || b.dto.value) ? ` [${b.dfrom.value || '…'} bis ${b.dto.value || '…'}]` : '';
+				showStatus(`${NAMES[d]}: ${b.cb.checked ? `An ${b.ton.value} · Aus ${b.toff.value}${dateInfo} (im Browser gespeichert)` : 'Zeitschaltuhr aus'}`);
+				// Zusätzlich unverbindlich an /zeit senden, falls eine neuere Firmware es doch unterstützt
+				zfetch(`/zeit?dev=${d}&on=${b.cb.checked ? 1 : 0}&onh=${oh}&onm=${om}&offh=${fh}&offm=${fm}&dfrom=${df}&dto=${dt}`).catch(() => {});
+				return;
+			}
+
 			try {
 				apply(await zfetch(`/zeit?dev=${d}&on=${b.cb.checked ? 1 : 0}&onh=${oh}&onm=${om}&offh=${fh}&offm=${fm}&dfrom=${df}&dto=${dt}`));
 				setOnline(true);
@@ -996,6 +1162,10 @@
 		}
 
 		for (const d in boxes) ['cb', 'ton', 'toff', 'dfrom', 'dto'].forEach(k => boxes[d][k].addEventListener('change', () => push(d)));
+
+		// Beim Start und alle 5 Sekunden prüfen, ob eine der 4 LED-Zeitschaltuhren schalten muss
+		setTimeout(() => checkLedSchedules(true), 800);
+		setInterval(() => checkLedSchedules(false), 5000);
 	})();
 
 	// ───────── Start ─────────
