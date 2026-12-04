@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-03T15:49:02.519Z",
+  "exportedAt": "2026-12-04T19:58:16.563Z",
   "esp32ip": "http://192.168.129.49",
   "kerze": {
     "mode": "flicker",
@@ -20,8 +20,8 @@
   "schedules": {
     "kerze": {
       "on": 1,
-      "onh": 15,
-      "onm": 0,
+      "onh": 16,
+      "onm": 10,
       "offh": 23,
       "offm": 0,
       "dfrom": "",
@@ -29,7 +29,7 @@
     },
     "led1": {
       "on": 1,
-      "onh": 15,
+      "onh": 12,
       "onm": 0,
       "offh": 23,
       "offm": 0,
@@ -38,7 +38,7 @@
     },
     "led2": {
       "on": 1,
-      "onh": 15,
+      "onh": 12,
       "onm": 0,
       "offh": 23,
       "offm": 0,
@@ -47,7 +47,7 @@
     },
     "led3": {
       "on": 1,
-      "onh": 15,
+      "onh": 12,
       "onm": 0,
       "offh": 23,
       "offm": 0,
@@ -56,7 +56,7 @@
     },
     "led4": {
       "on": 1,
-      "onh": 15,
+      "onh": 12,
       "onm": 0,
       "offh": 23,
       "offm": 0,
